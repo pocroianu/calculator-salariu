@@ -1,6 +1,6 @@
 # Calculator Salariu
 
-A simple Romanian net salary calculator built with React, TypeScript, Vite, and Tailwind CSS.
+A simple Romanian net salary calculator built with Blood UI, Preact, TypeScript, Vite, and Tailwind CSS.
 
 ## Features
 

@@ -1,4 +1,4 @@
-import { Switch, NumberSliderInput, BreakdownList, BreakdownRow } from '@pocroianu/ui';
+import { Switch, NumberSliderInput, BreakdownList, BreakdownRow } from '@pocroianu/blood-ui/preact';
 import type { Translations, Language } from '../i18n/translations';
 import type { BonusBreakdown } from '../types';
 import { MAX_SALARY } from '../lib/tax';

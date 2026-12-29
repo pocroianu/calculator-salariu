@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
 
 const cspMetaPlugin = {
   name: 'inject-csp-meta',
@@ -21,9 +20,10 @@ const cspMetaPlugin = {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), cspMetaPlugin],
+  plugins: [cspMetaPlugin],
+  esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
   base: '/calculator-salariu/',
   optimizeDeps: {
-    exclude: ['lucide-react'],
+    exclude: ['lucide-preact'],
   },
 });

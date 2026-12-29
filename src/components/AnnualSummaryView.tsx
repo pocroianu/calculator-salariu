@@ -1,9 +1,9 @@
-import { Printer, Trash2 } from 'lucide-react';
+import { Printer, Trash2 } from 'lucide-preact';
 import type { Translations, Language } from '../i18n/translations';
 import type { AnnualSummary, SalaryEntry } from '../types';
 import { ROMANIAN_AVG_TAX_RATE_STANDARD } from '../lib/tax';
 import TaxRateGauge from './TaxRateGauge';
-import { AnimatedNumber, MetricStrip, StatCard, BreakdownBar, Button, Card, EmptyState } from '@pocroianu/ui';
+import { AnimatedNumber, MetricStrip, StatCard, BreakdownBar, Button, Card, EmptyState } from '@pocroianu/blood-ui/preact';
 
 interface Props {
   t: Translations[Language];
@@ -44,7 +44,7 @@ export default function AnnualSummaryView({
           <select
             aria-label={t.selectYear}
             value={selectedYear}
-            onChange={(e) => setSelectedYear(+e.target.value)}
+            onChange={(e) => setSelectedYear(+e.currentTarget.value)}
             data-testid="year-selector"
           >
             {availableYears.map((y) => (

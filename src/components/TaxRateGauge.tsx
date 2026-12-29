@@ -1,4 +1,4 @@
-import { Card, CardTitle } from '@pocroianu/ui';
+import { Card, CardTitle } from '@pocroianu/blood-ui/preact';
 import type { Translations, Language } from '../i18n/translations';
 
 interface Props {

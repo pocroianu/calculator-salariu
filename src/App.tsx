@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Globe2, RotateCcw, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'preact/compat';
+import { Check, Copy, Globe2, RotateCcw, Minus, Plus } from 'lucide-preact';
 import {
   AppShell,
   Header,
@@ -27,7 +27,7 @@ import {
   Badge,
   Tooltip,
   Separator,
-} from '@pocroianu/ui';
+} from '@pocroianu/blood-ui/preact';
 import mark from './mark.svg';
 import { grossForNet, parseAmount } from './lib/salaryInput';
 import AnnualSummaryView from './components/AnnualSummaryView';
@@ -427,7 +427,7 @@ function App() {
                           className="exchange"
                           inputMode="decimal"
                           value={exchange}
-                          onChange={(e) => setExchange(e.target.value)}
+                          onChange={(e) => setExchange(e.currentTarget.value)}
                         />{' '}
                         RON
                       </span>
@@ -447,13 +447,13 @@ function App() {
                           draft ??
                           (Number.isFinite(amount) && validRate ? format((amount * period) / rate) : '')
                         }
-                        onFocus={(e) => e.target.select()}
+                        onFocus={(e) => e.currentTarget.select()}
                         onBlur={() => {
                           if (!invalid) setDraft(null);
                         }}
                         onChange={(e) => {
-                          setDraft(e.target.value);
-                          setAmount((parseAmount(e.target.value, ro) * rate) / period);
+                          setDraft(e.currentTarget.value);
+                          setAmount((parseAmount(e.currentTarget.value, ro) * rate) / period);
                         }}
                       />
                       <b>{unit}</b>
@@ -522,7 +522,7 @@ function App() {
                         step="any"
                         value={mealTicketValue || ''}
                         placeholder="0"
-                        onChange={(e) => setMealTicketValue(Math.max(0, Number(e.target.value)))}
+                        onChange={(e) => setMealTicketValue(Math.max(0, Number(e.currentTarget.value)))}
                       />
                       RON
                     </div>
@@ -552,7 +552,7 @@ function App() {
                         value={dependents}
                         onChange={(e) =>
                           setDependents(
-                            Math.min(MAX_DEPENDENTS, Math.max(0, Math.floor(Number(e.target.value)))),
+                            Math.min(MAX_DEPENDENTS, Math.max(0, Math.floor(Number(e.currentTarget.value)))),
                           )
                         }
                       />
@@ -598,7 +598,7 @@ function App() {
                     aria-label={t.selectMonth}
                     data-testid="month-selector"
                     value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(+e.target.value)}
+                    onChange={(e) => setSelectedMonth(+e.currentTarget.value)}
                   >
                     {t.months.map((month, i) => (
                       <option key={month} value={i}>
@@ -609,7 +609,7 @@ function App() {
                   <select
                     aria-label={t.selectYear}
                     value={selectedYear}
-                    onChange={(e) => setSelectedYear(+e.target.value)}
+                    onChange={(e) => setSelectedYear(+e.currentTarget.value)}
                   >
                     {Array.from(
                       new Set([

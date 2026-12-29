@@ -1,5 +1,5 @@
-import { BreakdownList, BreakdownRow } from '@pocroianu/ui';
-import { Building2, ChevronDown } from 'lucide-react';
+import { BreakdownList, BreakdownRow } from '@pocroianu/blood-ui/preact';
+import { Building2, ChevronDown } from 'lucide-preact';
 import type { Translations, Language } from '../i18n/translations';
 
 interface Props {
