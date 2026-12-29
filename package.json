@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pocroianu/ui": "github:pocroianu/ui",
+    "@pocroianu/ui": "git+https://github.com/pocroianu/ui.git#36e1d34af96fe2c570aa482b79c29f77a14c3fbe",
     "lucide-react": "^0.344.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
