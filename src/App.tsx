@@ -1,20 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  Calculator,
-  Calendar,
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
   Copy,
   FileText,
-  Info,
-  Languages,
-  Laptop,
+  Globe2,
   Moon,
   RotateCcw,
-  Save,
   Sun,
-  Users,
+  SlidersHorizontal,
+  PieChart,
+  Wallet,
+  Building2,
+  Percent,
+  Banknote,
+  Minus,
+  Plus,
 } from 'lucide-react';
-import { Chart } from 'react-google-charts';
+import mark from './mark.svg';
+import Distribution from './components/Distribution';
+import { grossForNet, parseAmount } from './lib/salaryInput';
 import AnnualSummaryView from './components/AnnualSummaryView';
 import BonusCalculator from './components/BonusCalculator';
 import EmployerCostPanel from './components/EmployerCostPanel';
@@ -30,7 +37,6 @@ import {
   calculateBonusBreakdown,
   calculateEmployerCostBreakdown,
   calculateSalaryBreakdown,
-  type SalaryBreakdown,
 } from './lib/tax';
 import {
   applyDarkMode,
@@ -41,17 +47,29 @@ import {
   saveThemePreference,
   type ThemePreference,
 } from './lib/storage';
-import type { AnnualSummary, BonusBreakdown, EmployerCostBreakdown, SalaryEntry, TaxRegime } from './types';
+import type { AnnualSummary, SalaryEntry, TaxRegime } from './types';
 
-const emptySalaryBreakdown: SalaryBreakdown = {
-  healthInsurance: 0,
-  socialInsurance: 0,
-  incomeTax: 0,
-  mealTickets: 0,
-  personalDeduction: 0,
-  effectiveGross: 0,
-  netSalary: 0,
-};
+function Switch({
+  labels,
+  second,
+  change,
+  name,
+}: {
+  labels: [string, string];
+  second: boolean;
+  change: (value: boolean) => void;
+  name: string;
+}) {
+  return (
+    <div className="segments" role="group" aria-label={name}>
+      {labels.map((label, i) => (
+        <button key={label} aria-pressed={Boolean(i) === second} onClick={() => change(Boolean(i))}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function App() {
   const [language, setLanguage] = useState<Language>('ro');
@@ -60,161 +78,123 @@ function App() {
     const pref = loadThemePreference();
     return pref === 'dark' || (pref === 'system' && getSystemThemePreference());
   });
-  const [grossSalary, setGrossSalary] = useState<number>(DEFAULT_SALARY);
   const [mealTicketValue, setMealTicketValue] = useState<number>(0);
   const [dependents, setDependents] = useState<number>(0);
   const [isYearly, setIsYearly] = useState(false);
   const [taxRegime, setTaxRegime] = useState<TaxRegime>('standard');
-  const [netSalary, setNetSalary] = useState<number>(0);
-  const [breakdown, setBreakdown] = useState<SalaryBreakdown>(emptySalaryBreakdown);
-  const [error, setError] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   const [showBonusCalculator, setShowBonusCalculator] = useState(false);
   const [bonusAmount, setBonusAmount] = useState<number>(0);
-  const [bonusBreakdown, setBonusBreakdown] = useState<BonusBreakdown>({
-    grossBonus: 0,
-    healthInsurance: 0,
-    socialInsurance: 0,
-    incomeTax: 0,
-    netBonus: 0,
-  });
-
-  const [showEmployerCost, setShowEmployerCost] = useState(false);
-  const [employerCostBreakdown, setEmployerCostBreakdown] = useState<EmployerCostBreakdown>({
-    grossSalary: 0,
-    employerCAM: 0,
-    totalEmployerContributions: 0,
-    totalCostToEmployer: 0,
-  });
-
   const [showAnnualSummary, setShowAnnualSummary] = useState(false);
   const [salaryHistory, setSalaryHistory] = useState<SalaryEntry[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [entrySaved, setEntrySaved] = useState(false);
-  const printRef = useRef<HTMLDivElement>(null);
 
+  const [preferredGross, setPreferredGross] = useState<number>();
+  const [reverse, setReverse] = useState(false);
+  const [amount, setAmount] = useState(DEFAULT_SALARY);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [euro, setEuro] = useState(false);
+  const [exchange, setExchange] = useState('5');
+  const [copyFailed, setCopyFailed] = useState(false);
+  const ro = language === 'ro';
   const t = translations[language];
-
-  const formatNumber = useCallback((num: number) => {
-    return new Intl.NumberFormat(language === 'ro' ? 'ro-RO' : 'en-US').format(Math.round(num * 100) / 100);
-  }, [language]);
+  const unit = euro ? 'EUR' : 'RON';
+  const period = isYearly ? 12 : 1;
+  const rate = euro ? Number(exchange.replace(',', '.')) : 1;
+  const validRate =
+    rate > 0 && Number.isFinite(MAX_SALARY / rate) && /^\d+([.,]\d*)?$/.test(euro ? exchange : '1');
+  const format = (n: number) =>
+    new Intl.NumberFormat(ro ? 'ro-RO' : 'en-US', { maximumFractionDigits: 2 }).format(n);
+  const amounts = new Intl.NumberFormat(ro ? 'ro-RO' : 'en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const money = (n: number) => {
+    if (!validRate) return '—';
+    const value = n / rate;
+    const whole = Math.abs(value - Math.round(value)) < 1e-8;
+    return (whole ? format(value) : amounts.format(value)) + ' ' + unit;
+  };
+  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, preferredGross) : amount;
+  const invalid = !validRate || !gross || gross < 0 || gross * period > MAX_SALARY + 1e-8;
+  const grossSalary = invalid ? 0 : gross;
+  const monthly = calculateSalaryBreakdown(grossSalary, invalid ? 0 : mealTicketValue, dependents);
+  const netSalary = monthly.netSalary * period;
+  const social = monthly.socialInsurance * period;
+  const health = monthly.healthInsurance * period;
+  const tax = monthly.incomeTax * period;
+  const deduction = monthly.personalDeduction * period;
+  const tickets = monthly.mealTickets * period;
+  const base = grossSalary * period;
+  const compensation = base + tickets;
+  const { employerCAM, totalCostToEmployer } = calculateEmployerCostBreakdown(base);
+  const takeHome = compensation ? (netSalary / compensation) * 100 : 0;
+  const average = taxRegime === 'it_sector' ? ROMANIAN_AVG_TAX_RATE_IT : ROMANIAN_AVG_TAX_RATE_STANDARD;
+  const grossLabel = ro ? 'Salariu brut' : 'Gross salary';
+  const netLabel = ro ? 'Salariu net' : 'Net salary';
+  const costLabel = ro ? 'Cost angajator' : 'Employer cost';
+  const shareLabel = ro ? 'Procent net' : 'Take-home rate';
+  const salaryLabel = reverse ? netLabel : grossLabel;
+  const items = [
+    { label: netLabel, value: netSalary, color: 'var(--net)' },
+    { label: ro ? 'CAS · Pensie' : 'CAS · Pension', value: social, color: 'var(--cas)' },
+    { label: ro ? 'CASS · Sănătate' : 'CASS · Health', value: health, color: 'var(--cass)' },
+    { label: ro ? 'Impozit pe venit' : 'Income tax', value: tax, color: 'var(--tax)' },
+    { label: 'CAM', value: employerCAM, color: 'var(--cam)' },
+  ];
+  const stats = [
+    { icon: Wallet, label: netLabel, value: money(netSalary) },
+    { icon: Banknote, label: grossLabel, value: money(base) },
+    { icon: Building2, label: costLabel, value: money(totalCostToEmployer) },
+    { icon: Percent, label: shareLabel, value: format(takeHome) + '%' },
+  ];
+  const sliderMax = Math.min(MAX_SALARY / period, Math.max(20000, Number.isFinite(amount) ? amount : 0));
+  const changeAmount = (value: number) => {
+    setDraft(null);
+    setAmount(value);
+  };
+  useEffect(() => {
+    document.documentElement.lang = language;
+    setDraft(null);
+  }, [language, euro, isYearly]);
 
   useEffect(() => {
     setSalaryHistory(loadSalaryHistory());
   }, []);
 
-  const calculateCurrentSalary = useCallback(() => {
-    const multiplier = isYearly ? 12 : 1;
-    const periodGross = grossSalary * multiplier;
-
-    if (periodGross <= 0 || periodGross > MAX_SALARY) {
-      setError(t.invalidInput);
-      return;
-    }
-
-    setError('');
-
-    const monthlyBreakdown = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents);
-    const periodBreakdown: SalaryBreakdown = {
-      healthInsurance: monthlyBreakdown.healthInsurance * multiplier,
-      socialInsurance: monthlyBreakdown.socialInsurance * multiplier,
-      incomeTax: monthlyBreakdown.incomeTax * multiplier,
-      mealTickets: monthlyBreakdown.mealTickets * multiplier,
-      personalDeduction: monthlyBreakdown.personalDeduction * multiplier,
-      effectiveGross: grossSalary * multiplier,
-      netSalary: monthlyBreakdown.netSalary * multiplier,
-    };
-
-    setBreakdown(periodBreakdown);
-    setNetSalary(periodBreakdown.netSalary);
-  }, [dependents, grossSalary, isYearly, mealTicketValue, t.invalidInput]);
-
-  const chartData = useMemo(() => {
-    const data: (string | number)[][] = [
-      ['Category', 'Amount'],
-      [t.netSalary, netSalary],
-      [t.healthInsurance, breakdown.healthInsurance],
-      [t.socialInsurance, breakdown.socialInsurance],
-    ];
-
-    if (breakdown.incomeTax > 0) {
-      data.push([t.incomeTax, breakdown.incomeTax]);
-    }
-
-    return data;
-  }, [breakdown.healthInsurance, breakdown.incomeTax, breakdown.socialInsurance, netSalary, t]);
-
-  const chartOptions = useMemo(() => {
-    const colors = ['#4F46E5', '#EC4899', '#8B5CF6'];
-
-    if (breakdown.incomeTax > 0) {
-      colors.push('#F59E0B');
-    }
-
-    return {
-      title: t.chartTitle,
-      pieHole: 0.4,
-      colors,
-      legend: { position: 'bottom' },
-      chartArea: { width: '100%', height: '80%' },
-      tooltip: { trigger: 'selection' },
-      focusTarget: 'category',
-    };
-  }, [breakdown.incomeTax, t.chartTitle]);
-
-  const effectiveTaxRateData = useMemo(() => {
-    const totalDeductions = breakdown.healthInsurance + breakdown.socialInsurance + breakdown.incomeTax;
-    const totalCompensation = breakdown.effectiveGross + breakdown.mealTickets;
-    const rate = totalCompensation > 0 ? (totalDeductions / totalCompensation) * 100 : 0;
-    const romanianAvg = taxRegime === 'it_sector' ? ROMANIAN_AVG_TAX_RATE_IT : ROMANIAN_AVG_TAX_RATE_STANDARD;
-    const difference = rate - romanianAvg;
-
-    return {
-      rate,
-      romanianAvg,
-      difference,
-      isAboveAverage: difference > 0.5,
-      isBelowAverage: difference < -0.5,
-      isAtAverage: Math.abs(difference) <= 0.5,
-    };
-  }, [breakdown, taxRegime]);
-
   const handleCopy = async () => {
-    let text = `
-${t.grossSalary}: ${formatNumber(breakdown.effectiveGross)} RON`;
-
-    if (breakdown.mealTickets > 0) {
-      text += `
-${t.mealTicketsLabel}: ${formatNumber(breakdown.mealTickets)} RON (${language === 'ro' ? 'CASS + impozit, fara CAS' : 'CASS + income tax, no CAS'})`;
+    const lines = [
+      [t.period, isYearly ? t.yearly : t.monthly],
+      [t.taxRegime, taxRegime === 'it_sector' ? t.itSectorTax : t.standardTax],
+      [grossLabel, money(base)],
+      [t.mealTicketsLabel, money(tickets)],
+      [t.dependentsLabel, money(deduction)],
+      ...items.map((item) => [item.label, money(item.value)]),
+      [costLabel, money(totalCostToEmployer)],
+      [shareLabel, format(takeHome) + '%'],
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.map((line) => line.join(': ')).join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      setCopyFailed(false);
+    } catch {
+      setCopyFailed(true);
     }
-
-    if (breakdown.personalDeduction > 0) {
-      text += `
-${t.dependentsLabel}: ${formatNumber(breakdown.personalDeduction)} RON (${dependents} ${language === 'ro' ? 'persoane' : 'dependents'})`;
-    }
-
-    text += `
-${t.taxRegime}: ${taxRegime === 'it_sector' ? t.itSectorTax : t.standardTax}
-${t.healthInsurance}: ${formatNumber(breakdown.healthInsurance)} RON
-${t.socialInsurance}: ${formatNumber(breakdown.socialInsurance)} RON
-${taxRegime === 'it_sector' ? t.incomeTaxIT : t.incomeTax}: ${formatNumber(breakdown.incomeTax)} RON
-${t.netSalary}: ${formatNumber(netSalary)} RON
-    `;
-
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleReset = () => {
-    setGrossSalary(DEFAULT_SALARY);
+    changeAmount(DEFAULT_SALARY);
+    setReverse(false);
+    setEuro(false);
+    setExchange('5');
     setMealTicketValue(0);
     setDependents(0);
     setIsYearly(false);
     setTaxRegime('standard');
-    setError('');
     setBonusAmount(0);
     setShowBonusCalculator(false);
   };
@@ -239,7 +219,7 @@ ${t.netSalary}: ${formatNumber(netSalary)} RON
     };
 
     const filteredHistory = salaryHistory.filter(
-      entry => !(entry.month === selectedMonth && entry.year === selectedYear)
+      (entry) => !(entry.month === selectedMonth && entry.year === selectedYear),
     );
 
     const updatedHistory = [...filteredHistory, newEntry].sort((a, b) => {
@@ -253,24 +233,27 @@ ${t.netSalary}: ${formatNumber(netSalary)} RON
     setTimeout(() => setEntrySaved(false), 2000);
   }, [dependents, grossSalary, mealTicketValue, salaryHistory, selectedMonth, selectedYear, taxRegime]);
 
-  const handleDeleteEntry = useCallback((id: string) => {
-    if (window.confirm(t.confirmDelete)) {
-      const updatedHistory = salaryHistory.filter(entry => entry.id !== id);
-      setSalaryHistory(updatedHistory);
-      saveSalaryHistory(updatedHistory);
-    }
-  }, [salaryHistory, t.confirmDelete]);
+  const handleDeleteEntry = useCallback(
+    (id: string) => {
+      if (window.confirm(t.confirmDelete)) {
+        const updatedHistory = salaryHistory.filter((entry) => entry.id !== id);
+        setSalaryHistory(updatedHistory);
+        saveSalaryHistory(updatedHistory);
+      }
+    },
+    [salaryHistory, t.confirmDelete],
+  );
 
   const handleClearYear = useCallback(() => {
     if (window.confirm(t.confirmClearAll)) {
-      const updatedHistory = salaryHistory.filter(entry => entry.year !== selectedYear);
+      const updatedHistory = salaryHistory.filter((entry) => entry.year !== selectedYear);
       setSalaryHistory(updatedHistory);
       saveSalaryHistory(updatedHistory);
     }
   }, [salaryHistory, selectedYear, t.confirmClearAll]);
 
   const annualSummaryData = useMemo((): AnnualSummary => {
-    const entries = salaryHistory.filter(entry => entry.year === selectedYear);
+    const entries = salaryHistory.filter((entry) => entry.year === selectedYear);
 
     if (entries.length === 0) {
       return {
@@ -305,45 +288,21 @@ ${t.netSalary}: ${formatNumber(netSalary)} RON
   }, [salaryHistory, selectedYear]);
 
   const yearEntries = useMemo(() => {
-    return salaryHistory
-      .filter(entry => entry.year === selectedYear)
-      .sort((a, b) => a.month - b.month);
+    return salaryHistory.filter((entry) => entry.year === selectedYear).sort((a, b) => a.month - b.month);
   }, [salaryHistory, selectedYear]);
 
   const availableYears = useMemo(() => {
-    const years = new Set(salaryHistory.map(entry => entry.year));
+    const years = new Set(salaryHistory.map((entry) => entry.year));
     years.add(new Date().getFullYear());
     return Array.from(years).sort((a, b) => b - a);
   }, [salaryHistory]);
 
   const existingEntry = useMemo(() => {
-    return salaryHistory.find(entry => entry.month === selectedMonth && entry.year === selectedYear);
+    return salaryHistory.find((entry) => entry.month === selectedMonth && entry.year === selectedYear);
   }, [salaryHistory, selectedMonth, selectedYear]);
 
-  const annualChartData = useMemo(() => [
-    ['Category', 'Amount'],
-    [t.healthTotal, annualSummaryData.totalHealthInsurance],
-    [t.socialTotal, annualSummaryData.totalSocialInsurance],
-    [t.incomeTaxTotal, annualSummaryData.totalIncomeTax],
-  ], [annualSummaryData, t]);
-
-  const monthlyChartData = useMemo(() => {
-    const data: (string | number)[][] = [[t.month, t.gross, t.net, t.taxes]];
-
-    yearEntries.forEach(entry => {
-      const totalTax = entry.healthInsurance + entry.socialInsurance + entry.incomeTax;
-      data.push([t.months[entry.month], entry.grossSalary + entry.mealTickets, entry.netSalary, totalTax]);
-    });
-
-    return data;
-  }, [yearEntries, t]);
-
-  const handlePrint = useCallback(() => {
-    window.print();
-  }, []);
-
   const toggleDarkMode = useCallback(() => {
-    setIsDarkMode(prev => {
+    setIsDarkMode((prev) => {
       const newIsDark = !prev;
       const newPreference: ThemePreference = newIsDark ? 'dark' : 'light';
       setThemePreference(newPreference);
@@ -353,22 +312,9 @@ ${t.netSalary}: ${formatNumber(netSalary)} RON
   }, []);
 
   useEffect(() => {
-    calculateCurrentSalary();
-  }, [calculateCurrentSalary]);
-
-  useEffect(() => {
-    setBonusBreakdown(calculateBonusBreakdown(bonusAmount));
-  }, [bonusAmount]);
-
-  useEffect(() => {
-    const multiplier = isYearly ? 12 : 1;
-    setEmployerCostBreakdown(calculateEmployerCostBreakdown(grossSalary * multiplier));
-  }, [grossSalary, isYearly]);
-
-  useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
       if (event.altKey && event.key === 'l') {
-        setLanguage(prev => prev === 'ro' ? 'en' : 'ro');
+        setLanguage((prev) => (prev === 'ro' ? 'en' : 'ro'));
       }
 
       if (event.altKey && event.key === 'd') {
@@ -396,478 +342,427 @@ ${t.netSalary}: ${formatNumber(netSalary)} RON
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, [themePreference]);
 
-  if (showAnnualSummary) {
-    return (
-      <AnnualSummaryView
-        t={t}
-        language={language}
-        isDarkMode={isDarkMode}
-        selectedYear={selectedYear}
-        availableYears={availableYears}
-        yearEntries={yearEntries}
-        annualSummaryData={annualSummaryData}
-        annualChartData={annualChartData}
-        monthlyChartData={monthlyChartData}
-        printRef={printRef}
-        formatNumber={formatNumber}
-        setSelectedYear={setSelectedYear}
-        setShowAnnualSummary={setShowAnnualSummary}
-        handlePrint={handlePrint}
-        toggleDarkMode={toggleDarkMode}
-        setLanguage={setLanguage}
-        handleClearYear={handleClearYear}
-        handleDeleteEntry={handleDeleteEntry}
-      />
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800 p-3 sm:p-6 transition-colors">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-4 sm:p-8 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 sm:mb-8 gap-4">
-            <div className="flex items-center gap-3">
-              <Calculator className="w-6 h-6 sm:w-8 sm:h-8 text-indigo-600 dark:text-indigo-400" />
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">{t.title}</h1>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button
-                onClick={() => setShowAnnualSummary(true)}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 transition-colors"
-                title={t.viewAnnualSummary}
-                data-testid="view-annual-summary-btn"
-              >
-                <FileText className="w-4 h-4" />
-                <span className="hidden sm:inline">{t.annualSummary}</span>
-              </button>
-              <button
-                onClick={handleReset}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 transition-colors"
-                title={t.reset}
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                onClick={toggleDarkMode}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 transition-colors"
-                title={isDarkMode ? t.lightMode : t.darkMode}
-                data-testid="dark-mode-toggle"
-              >
-                {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-              <button
-                onClick={() => setLanguage(language === 'ro' ? 'en' : 'ro')}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 transition-colors"
-                title="Alt + L"
-              >
-                <Languages className="w-4 h-4" />
-                <span>{language.toUpperCase()}</span>
-              </button>
-            </div>
+    <div className="shell">
+      <header>
+        <div className="wrap between">
+          <div className="brand">
+            <img src={mark} alt="" width="36" />
+            Salariu
           </div>
-
-          <div className="flex flex-col lg:grid lg:grid-cols-2 gap-4 sm:gap-6">
-            <div className="order-1">
-              <div className="bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-5">
-                <div className="mb-5">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t.grossSalary}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      value={grossSalary}
-                      onChange={(event) => setGrossSalary(Number(event.target.value))}
-                      className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base lg:text-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                        error ? 'border-red-300 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
-                      }`}
-                      min="1"
-                      max={MAX_SALARY}
-                      step="100"
-                    />
-                    {error && (
-                      <div className="absolute -bottom-6 left-0 text-sm text-red-500 dark:text-red-400 flex items-center gap-1">
-                        <AlertCircle className="w-4 h-4" />
-                        {error}
-                      </div>
+          <nav>
+            <button
+              data-testid="view-annual-summary-btn"
+              title={showAnnualSummary ? t.backToCalculator : t.viewAnnualSummary}
+              onClick={() => setShowAnnualSummary(!showAnnualSummary)}
+            >
+              {showAnnualSummary ? <ArrowLeft /> : <FileText />}
+              <span>{showAnnualSummary ? t.calculator : ro ? 'Rezumat anual' : 'Annual summary'}</span>
+            </button>
+            <button title="Alt + L" onClick={() => setLanguage(ro ? 'en' : 'ro')}>
+              <Globe2 />
+              {language.toUpperCase()}
+            </button>
+            <button
+              title={isDarkMode ? t.lightMode : t.darkMode}
+              data-testid="dark-mode-toggle"
+              onClick={toggleDarkMode}
+            >
+              {isDarkMode ? <Sun /> : <Moon />}
+            </button>
+          </nav>
+        </div>
+      </header>
+      <main className="wrap">
+        {showAnnualSummary ? (
+          <AnnualSummaryView
+            {...{
+              t,
+              language,
+              selectedYear,
+              availableYears,
+              yearEntries,
+              annualSummaryData,
+              setSelectedYear,
+              handleClearYear,
+              handleDeleteEntry,
+            }}
+            formatNumber={format}
+          />
+        ) : (
+          <>
+            <div className="heading between">
+              <div className="inline-group">
+                <h1>{ro ? 'Calculator salariu' : 'Salary calculator'}</h1>
+                <span className="country">
+                  <i />
+                  RO · 2025
+                </span>
+              </div>
+              <div className="inline-group">
+                <Switch
+                  name={t.period}
+                  labels={[t.monthly, t.yearly]}
+                  second={isYearly}
+                  change={setIsYearly}
+                />
+                <Switch
+                  name={ro ? 'Monedă' : 'Currency'}
+                  labels={['RON', 'EUR']}
+                  second={euro}
+                  change={setEuro}
+                />
+              </div>
+            </div>
+            <section className="hero" aria-live="polite">
+              <svg aria-hidden="true" viewBox="0 0 1100 160" preserveAspectRatio="none">
+                {Array.from({ length: 40 }, (_, i) => (
+                  <path
+                    key={i}
+                    d={`M-20 ${120 + i * 3} C320 ${240 - i * 3} 380 ${62 + i * 6} 650 ${155 + i * 2} S965 ${-100 + i * 6} 1140 ${-12 + i * 4}`}
+                  />
+                ))}
+              </svg>
+              {stats.map(({ icon: Icon, label, value }, i) => (
+                <div key={label}>
+                  <span>
+                    <Icon />
+                    {label}
+                  </span>
+                  <strong data-testid={i === 0 ? 'net-salary-result' : undefined} key={value}>
+                    {invalid ? (
+                      '—'
+                    ) : i === 3 ? (
+                      value
+                    ) : (
+                      <>
+                        {value.split(' ')[0]} <em>{unit}</em>
+                      </>
                     )}
-                  </div>
+                  </strong>
                 </div>
-
-                <div className="mb-5">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t.mealTickets}
-                  </label>
-                  <div className="relative">
+              ))}
+            </section>
+            <div className="dashboard">
+              <div className="stack">
+                <section className="panel controls">
+                  <div className="between">
+                    <h2>
+                      <SlidersHorizontal />
+                      {ro ? 'Date salariale' : 'Salary settings'}
+                    </h2>
+                    <button className="quiet" onClick={handleReset}>
+                      <RotateCcw />
+                      {t.reset}
+                    </button>
+                  </div>
+                  <Switch
+                    name={t.calculator}
+                    labels={[t.gross + ' → ' + t.net, t.net + ' → ' + t.gross]}
+                    second={reverse}
+                    change={(next) => {
+                      if (next !== reverse) {
+                        changeAmount(invalid ? DEFAULT_SALARY : next ? monthly.netSalary : grossSalary);
+                        setPreferredGross(next && !invalid ? grossSalary : undefined);
+                        setReverse(next);
+                      }
+                    }}
+                  />
+                  {euro && (
+                    <label className="between">
+                      {ro ? 'Curs orientativ' : 'Indicative rate'} · 1 EUR
+                      <span>
+                        <input
+                          aria-label="RON / EUR"
+                          className="exchange"
+                          inputMode="decimal"
+                          value={exchange}
+                          onChange={(e) => setExchange(e.target.value)}
+                        />{' '}
+                        RON
+                      </span>
+                    </label>
+                  )}
+                  <div>
+                    <label htmlFor="salary">
+                      {salaryLabel} · {(isYearly ? t.yearly : t.monthly).toLowerCase()}
+                    </label>
+                    <div className="amount">
+                      <input
+                        id="salary"
+                        inputMode="decimal"
+                        disabled={!validRate}
+                        aria-invalid={invalid}
+                        value={
+                          draft ??
+                          (Number.isFinite(amount) && validRate ? format((amount * period) / rate) : '')
+                        }
+                        onFocus={(e) => e.target.select()}
+                        onBlur={() => {
+                          if (!invalid) setDraft(null);
+                        }}
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          setAmount((parseAmount(e.target.value, ro) * rate) / period);
+                        }}
+                      />
+                      <b>{unit}</b>
+                    </div>
+                    {invalid && (
+                      <p className="error" role="alert">
+                        {!validRate
+                          ? ro
+                            ? 'Curs invalid'
+                            : 'Invalid rate'
+                          : reverse
+                            ? ro
+                              ? 'Verifică suma netă și tichetele.'
+                              : 'Check net amount and tickets.'
+                            : t.invalidInput}
+                      </p>
+                    )}
                     <input
-                      type="number"
-                      value={mealTicketValue}
-                      onChange={(event) => setMealTicketValue(Math.max(0, Number(event.target.value)))}
-                      className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base lg:text-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                      min="0"
-                      max={MAX_MEAL_TICKET_VALUE}
-                      step="10"
-                      placeholder="0"
+                      type="range"
+                      min="1"
+                      step="1"
+                      max={sliderMax}
+                      aria-label={salaryLabel}
+                      aria-valuetext={money(amount * period)}
+                      value={Number.isFinite(amount) ? amount : 1}
+                      style={{
+                        backgroundSize: (invalid ? 0 : (100 * amount) / sliderMax) + '% 5px, 100% 5px',
+                      }}
+                      onChange={(e) => changeAmount(Number(e.target.value))}
                     />
-                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                      <Info className="w-3 h-3" />
-                      {t.mealTicketsHint}
+                    <div className="presets">
+                      {[4050, 6000, 10000, 15000].map((n) => (
+                        <button
+                          key={n}
+                          disabled={!validRate}
+                          aria-pressed={amount === n}
+                          onClick={() => changeAmount(n)}
+                        >
+                          {validRate ? format((n * period) / rate) : '—'}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </div>
-
-                <div className="mb-5">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t.dependents}
-                  </label>
-                  <div className="relative">
-                    <div className="flex items-center gap-2">
-                      <Users className="w-5 h-5 text-gray-400 dark:text-gray-500" />
+                  <div className="between regime">
+                    <b>{ro ? 'Regim fiscal' : 'Tax regime'}</b>
+                    <Switch
+                      name={t.taxRegime}
+                      labels={[t.standardTax, t.itSectorTax]}
+                      second={taxRegime === 'it_sector'}
+                      change={(it) => setTaxRegime(it ? 'it_sector' : 'standard')}
+                    />
+                  </div>
+                  {taxRegime === 'it_sector' && <p data-testid="it-regime-card">{t.itExemptionInfo}</p>}
+                  <div className="between">
+                    <label htmlFor="tickets">
+                      {t.mealTicketsLabel}
+                      <small>
+                        {t.monthly} · {t.mealTicketsHint}
+                      </small>
+                    </label>
+                    <div className="tickets">
                       <input
+                        id="tickets"
                         type="number"
-                        data-testid="dependents-input"
-                        value={dependents}
-                        onChange={(event) => setDependents(Math.max(0, Math.min(MAX_DEPENDENTS, Number(event.target.value))))}
-                        className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base lg:text-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                        min="0"
+                        max={MAX_MEAL_TICKET_VALUE}
+                        step="any"
+                        value={mealTicketValue || ''}
+                        placeholder="0"
+                        onChange={(e) => setMealTicketValue(Math.max(0, Number(e.target.value)))}
+                      />
+                      RON
+                    </div>
+                  </div>
+                  {mealTicketValue > MAX_MEAL_TICKET_VALUE && (
+                    <p>
+                      {ro ? 'Plafon aplicat' : 'Applied cap'} · {format(MAX_MEAL_TICKET_VALUE)} RON
+                    </p>
+                  )}
+                  <div className="between">
+                    <label htmlFor="people">{t.dependents}</label>
+                    <div className="stepper">
+                      <button
+                        aria-label="−"
+                        disabled={!dependents}
+                        onClick={() => setDependents(dependents - 1)}
+                      >
+                        <Minus />
+                      </button>
+                      <input
+                        id="people"
+                        type="number"
                         min="0"
                         max={MAX_DEPENDENTS}
-                        step="1"
-                        placeholder="0"
+                        value={dependents}
+                        onChange={(e) =>
+                          setDependents(
+                            Math.min(MAX_DEPENDENTS, Math.max(0, Math.floor(Number(e.target.value)))),
+                          )
+                        }
                       />
-                    </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                      <Info className="w-3 h-3" />
-                      {t.dependentsHint}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-5">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t.period}:</span>
-                  <div className="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-600 w-full sm:w-auto">
-                    <button
-                      onClick={() => setIsYearly(false)}
-                      className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium ${
-                        !isYearly
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-                      }`}
-                    >
-                      {t.monthly}
-                    </button>
-                    <button
-                      onClick={() => setIsYearly(true)}
-                      className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium ${
-                        isYearly
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-                      }`}
-                    >
-                      {t.yearly}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                    <Laptop className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    {t.taxRegime}:
-                  </span>
-                  <div className="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-600 w-full sm:w-auto">
-                    <button
-                      data-testid="tax-regime-standard"
-                      onClick={() => setTaxRegime('standard')}
-                      className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium ${
-                        taxRegime === 'standard'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-                      }`}
-                    >
-                      {t.standardTax}
-                    </button>
-                    <button
-                      data-testid="tax-regime-it"
-                      onClick={() => setTaxRegime('it_sector')}
-                      className={`flex-1 sm:flex-none px-6 py-2 text-sm font-medium ${
-                        taxRegime === 'it_sector'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-                      }`}
-                    >
-                      {t.itSectorTax}
-                    </button>
-                  </div>
-                </div>
-                {taxRegime === 'it_sector' && (
-                  <div className="mt-2 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <Info className="w-3 h-3" />
-                    {t.itExemptionInfo}
-                  </div>
-                )}
-
-                <BonusCalculator
-                  t={t}
-                  language={language}
-                  isYearly={isYearly}
-                  netSalary={netSalary}
-                  taxRegime={taxRegime}
-                  bonusAmount={bonusAmount}
-                  bonusBreakdown={bonusBreakdown}
-                  showBonusCalculator={showBonusCalculator}
-                  setShowBonusCalculator={setShowBonusCalculator}
-                  setBonusAmount={setBonusAmount}
-                  formatNumber={formatNumber}
-                />
-
-                <EmployerCostPanel
-                  t={t}
-                  netSalary={netSalary}
-                  employerCostBreakdown={employerCostBreakdown}
-                  showEmployerCost={showEmployerCost}
-                  setShowEmployerCost={setShowEmployerCost}
-                  formatNumber={formatNumber}
-                />
-
-                <div className="mt-6 pt-5 border-t border-gray-200 dark:border-gray-700">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-3">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                      <select
-                        value={selectedMonth}
-                        onChange={(event) => setSelectedMonth(Number(event.target.value))}
-                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                        data-testid="month-selector"
+                      <button
+                        aria-label="+"
+                        disabled={dependents === MAX_DEPENDENTS}
+                        onClick={() => setDependents(dependents + 1)}
                       >
-                        {t.months.map((month, index) => (
-                          <option key={month} value={index}>{month}</option>
-                        ))}
-                      </select>
+                        <Plus />
+                      </button>
                     </div>
+                  </div>
+                  <BonusCalculator
+                    {...{
+                      t,
+                      isYearly,
+                      netSalary,
+                      bonusAmount,
+                      showBonusCalculator,
+                      setShowBonusCalculator,
+                      setBonusAmount,
+                      money,
+                    }}
+                    bonusBreakdown={calculateBonusBreakdown(bonusAmount)}
+                  />
+                </section>
+                <section className="panel save">
+                  <h2>
+                    <CalendarDays />
+                    {ro ? 'Istoric lunar' : 'Monthly history'}
+                  </h2>
+                  <div className="inline-group">
                     <select
-                      value={selectedYear}
-                      onChange={(event) => setSelectedYear(Number(event.target.value))}
-                      className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                      aria-label={t.selectMonth}
+                      data-testid="month-selector"
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(+e.target.value)}
                     >
-                      {[...Array(5)].map((_, index) => {
-                        const year = new Date().getFullYear() - 2 + index;
-                        return <option key={year} value={year}>{year}</option>;
-                      })}
+                      {t.months.map((month, i) => (
+                        <option key={month} value={i}>
+                          {month}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label={t.selectYear}
+                      value={selectedYear}
+                      onChange={(e) => setSelectedYear(+e.target.value)}
+                    >
+                      {Array.from(
+                        new Set([
+                          ...availableYears,
+                          ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i),
+                        ]),
+                      )
+                        .sort()
+                        .map((y) => (
+                          <option key={y}>{y}</option>
+                        ))}
                     </select>
                     <button
-                      onClick={handleSaveEntry}
-                      disabled={isYearly}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
-                        isYearly
-                          ? 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-                          : entrySaved
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                      }`}
+                      className="primary"
                       data-testid="save-entry-btn"
+                      disabled={invalid || isYearly}
+                      onClick={handleSaveEntry}
                     >
-                      <Save className="w-4 h-4" />
                       {entrySaved ? t.entrySaved : existingEntry ? t.update : t.saveEntry}
+                      <ArrowRight />
                     </button>
                   </div>
-                  {existingEntry && !isYearly && (
-                    <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
-                      {t.entryExists}
-                    </p>
+                  {isYearly ? (
+                    <p>{ro ? 'Alege Lunar pentru a salva.' : 'Select Monthly to save.'}</p>
+                  ) : (
+                    existingEntry && <p>{t.entryExists}</p>
                   )}
-                </div>
+                </section>
               </div>
 
-              <div className="hidden lg:block mt-6">
-                <div className={`rounded-xl p-5 text-white ${
-                  taxRegime === 'it_sector'
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
-                    : 'bg-gradient-to-r from-indigo-600 to-blue-600'
-                }`}>
-                  <h2 className="text-lg font-semibold mb-1">{t.finalNetSalary}</h2>
-                  <div className="text-3xl font-bold break-words" data-testid="net-salary-result">
-                    {formatNumber(netSalary)} RON
+              <div className="stack">
+                <section className="panel results">
+                  <div className="between">
+                    <h2>
+                      <PieChart />
+                      {ro ? 'Distribuția salariului' : 'Salary distribution'}
+                    </h2>
+                    <button className="copy" disabled={invalid} onClick={handleCopy} title={t.copy}>
+                      {copied ? <Check /> : <Copy />}
+                      <span>{copied ? t.copied : ro ? 'Copiază' : 'Copy'}</span>
+                    </button>
                   </div>
-                  {taxRegime === 'it_sector' && (
-                    <div className="mt-2 text-sm opacity-90 flex items-center gap-1">
-                      <Laptop className="w-4 h-4" />
-                      {t.itExemptionLabel}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="order-2">
-              <div className="bg-white dark:bg-gray-700 rounded-xl p-4 sm:p-5 h-[250px] lg:h-[360px]">
-                <Chart
-                  chartType="PieChart"
-                  data={chartData}
-                  options={{
-                    ...chartOptions,
-                    chartArea: { width: '100%', height: '85%' },
-                  }}
-                  width="100%"
-                  height="100%"
-                />
-              </div>
-            </div>
-
-            <div className="order-3 lg:hidden">
-              <div className={`rounded-xl p-5 text-white ${
-                taxRegime === 'it_sector'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
-                  : 'bg-gradient-to-r from-indigo-600 to-blue-600'
-              }`}>
-                <h2 className="text-lg font-semibold mb-1">{t.finalNetSalary}</h2>
-                <div className="text-3xl font-bold break-words" data-testid="net-salary-result-mobile">
-                  {formatNumber(netSalary)} RON
-                </div>
-                {taxRegime === 'it_sector' && (
-                  <div className="mt-2 text-sm opacity-90 flex items-center gap-1">
-                    <Laptop className="w-4 h-4" />
-                    {t.itExemptionLabel}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="order-4 lg:col-span-2">
-              <TaxRateGauge
-                t={t}
-                formatNumber={formatNumber}
-                data={effectiveTaxRateData}
-                dataTestId="effective-tax-rate-gauge"
-                rateDataTestId="effective-tax-rate-value"
-                averageDataTestId="romanian-avg-rate"
-                comparisonDataTestId="tax-comparison-message"
-              />
-            </div>
-
-            <div className="order-5 lg:col-span-2">
-              <div className="bg-indigo-50 dark:bg-indigo-900/30 rounded-xl p-4 sm:p-5">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
-                  <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{t.calculationDetails}</h2>
-                  <button
-                    onClick={handleCopy}
-                    className="flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 transition-colors w-full sm:w-auto justify-center sm:justify-start"
-                  >
-                    <Copy className="w-4 h-4" />
-                    <span>{copied ? t.copied : t.copy}</span>
-                  </button>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {taxRegime === 'it_sector' && (
-                    <div className="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-3 shadow-sm border border-emerald-200 dark:border-emerald-700 sm:col-span-2" data-testid="it-regime-card">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Laptop className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <h3 className="font-medium text-emerald-800 dark:text-emerald-300">{t.itExemptionLabel}</h3>
+                  {copyFailed && <p role="alert">{ro ? 'Copiere indisponibilă' : 'Clipboard unavailable'}</p>}
+                  {invalid ? (
+                    <p>{ro ? 'Verifică datele salariale.' : 'Check your salary settings.'}</p>
+                  ) : (
+                    <>
+                      <Distribution
+                        items={items}
+                        money={money}
+                        format={format}
+                        totalLabel={tickets ? (ro ? 'Total cu tichete' : 'With tickets') : costLabel}
+                      />
+                      {tickets > 0 && (
+                        <p>
+                          {t.mealTicketsLabel} · {money(tickets)}. {t.tooltips.mealTickets}
+                        </p>
+                      )}
+                      <div className="ledger">
+                        <h3>{ro ? 'Contribuții angajat' : 'Employee deductions'}</h3>
+                        <div className="row">
+                          <span>
+                            {items[1].label} <small>{money(base)} × 25%</small>
+                          </span>
+                          <b>{money(social)}</b>
+                        </div>
+                        <div className="row">
+                          <span>
+                            {items[2].label} <small>{money(compensation)} × 10%</small>
+                          </span>
+                          <b>{money(health)}</b>
+                        </div>
+                        {(deduction > 0 || dependents > 0) && (
+                          <div className="row" data-testid="personal-deduction-card">
+                            <span>
+                              {t.dependentsLabel}
+                              <small>
+                                {deduction
+                                  ? ro
+                                    ? 'Se scade din baza impozabilă'
+                                    : 'Reduces taxable income'
+                                  : t.noDeduction}
+                              </small>
+                            </span>
+                            <b>{money(deduction)}</b>
+                          </div>
+                        )}
+                        <div className="row" data-testid="income-tax-card">
+                          <span>
+                            {items[3].label}
+                            <small>
+                              {money(Math.max(0, compensation - health - social - deduction))} × 10%
+                            </small>
+                          </span>
+                          <b>{money(tax)}</b>
+                        </div>
+                        <div className="row subtotal">
+                          <span>{ro ? 'Total rețineri' : 'Total deductions'}</span>
+                          <b>{money(health + social + tax)}</b>
+                        </div>
                       </div>
-                      <p className="text-sm text-emerald-700 dark:text-emerald-400 break-words">
-                        {t.itExemptionInfo}
-                      </p>
-                    </div>
+                      <EmployerCostPanel
+                        {...{ t, base, money, employerCAM, totalCostToEmployer, tickets, netSalary, format }}
+                      />
+                    </>
                   )}
-
-                  {breakdown.mealTickets > 0 && (
-                    <div className="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-3 shadow-sm border border-emerald-200 dark:border-emerald-700">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <h3 className="font-medium text-emerald-800 dark:text-emerald-300">{t.mealTicketsLabel}</h3>
-                      </div>
-                      <p className="text-sm text-emerald-700 dark:text-emerald-400 break-words">
-                        {formatNumber(breakdown.mealTickets)} RON ({language === 'ro' ? 'CASS + impozit, fara CAS' : 'CASS + income tax, no CAS'})
-                      </p>
-                    </div>
-                  )}
-
-                  {breakdown.personalDeduction > 0 && (
-                    <div className="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-3 shadow-sm border border-blue-200 dark:border-blue-700" data-testid="personal-deduction-card">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                        <h3 className="font-medium text-blue-800 dark:text-blue-300">{t.dependentsLabel}</h3>
-                      </div>
-                      <p className="text-sm text-blue-700 dark:text-blue-400 break-words">
-                        {formatNumber(breakdown.personalDeduction)} RON ({dependents} {language === 'ro' ? 'persoane in intretinere' : 'dependents'})
-                      </p>
-                    </div>
-                  )}
-
-                  {dependents > 0 && breakdown.personalDeduction === 0 && (
-                    <div className="bg-amber-50 dark:bg-amber-900/30 rounded-lg p-3 shadow-sm border border-amber-200 dark:border-amber-700">
-                      <div className="flex items-center gap-2 mb-2">
-                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                        <h3 className="font-medium text-amber-800 dark:text-amber-300">{t.dependentsLabel}</h3>
-                      </div>
-                      <p className="text-sm text-amber-700 dark:text-amber-400 break-words">
-                        {t.noDeduction}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="bg-white dark:bg-gray-700 rounded-lg p-3 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <h3 className="font-medium text-gray-800 dark:text-white">{t.healthInsurance}</h3>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 break-words">
-                      {breakdown.mealTickets > 0
-                        ? `(${formatNumber(breakdown.effectiveGross)} + ${formatNumber(breakdown.mealTickets)}) x 10% = ${formatNumber(breakdown.healthInsurance)} RON`
-                        : `${formatNumber(breakdown.effectiveGross)} x 10% = ${formatNumber(breakdown.healthInsurance)} RON`
-                      }
-                    </p>
-                  </div>
-
-                  <div className="bg-white dark:bg-gray-700 rounded-lg p-3 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <h3 className="font-medium text-gray-800 dark:text-white">{t.socialInsurance}</h3>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 break-words">
-                      {breakdown.mealTickets > 0
-                        ? `${formatNumber(breakdown.effectiveGross)} x 25% = ${formatNumber(breakdown.socialInsurance)} RON (${language === 'ro' ? 'tichetele sunt scutite de CAS' : 'meal tickets are CAS-exempt'})`
-                        : `${formatNumber(breakdown.effectiveGross)} x 25% = ${formatNumber(breakdown.socialInsurance)} RON`
-                      }
-                    </p>
-                  </div>
-
-                  <div className="bg-white dark:bg-gray-700 rounded-lg p-3 shadow-sm" data-testid="income-tax-card">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <h3 className="font-medium text-gray-800 dark:text-white">
-                        {taxRegime === 'it_sector' ? t.incomeTaxIT : t.incomeTax}
-                      </h3>
-                    </div>
-                    <p className="text-sm break-words text-gray-600 dark:text-gray-300">
-                      {breakdown.personalDeduction > 0
-                        ? breakdown.mealTickets > 0
-                          ? `(${formatNumber(breakdown.effectiveGross)} + ${formatNumber(breakdown.mealTickets)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)} - ${formatNumber(breakdown.personalDeduction)}) x 10% = ${formatNumber(breakdown.incomeTax)} RON`
-                          : `(${formatNumber(breakdown.effectiveGross)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)} - ${formatNumber(breakdown.personalDeduction)}) x 10% = ${formatNumber(breakdown.incomeTax)} RON`
-                        : breakdown.mealTickets > 0
-                          ? `(${formatNumber(breakdown.effectiveGross)} + ${formatNumber(breakdown.mealTickets)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)}) x 10% = ${formatNumber(breakdown.incomeTax)} RON`
-                          : `(${formatNumber(breakdown.effectiveGross)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)}) x 10% = ${formatNumber(breakdown.incomeTax)} RON`
-                      }
-                    </p>
-                  </div>
-
-                  <div className="bg-white dark:bg-gray-700 rounded-lg p-3 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <h3 className="font-medium text-gray-800 dark:text-white">{t.netSalary}</h3>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 break-words">
-                      {breakdown.mealTickets > 0
-                        ? `${formatNumber(breakdown.effectiveGross)} + ${formatNumber(breakdown.mealTickets)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)} - ${formatNumber(breakdown.incomeTax)} = ${formatNumber(netSalary)} RON`
-                        : `${formatNumber(breakdown.effectiveGross)} - ${formatNumber(breakdown.healthInsurance)} - ${formatNumber(breakdown.socialInsurance)} - ${formatNumber(breakdown.incomeTax)} = ${formatNumber(netSalary)} RON`
-                      }
-                    </p>
-                  </div>
-                </div>
+                </section>
+                {!invalid && <TaxRateGauge t={t} rate={100 - takeHome} average={average} format={format} />}
               </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      </main>
     </div>
   );
 }
