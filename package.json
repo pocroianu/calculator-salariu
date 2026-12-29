@@ -9,10 +9,11 @@
     "lint": "eslint .",
     "test": "npm run lint && npm run test:unit",
     "test:unit": "vitest run",
+    "test:browser": "node --test browser.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pocroianu/ui": "git+https://github.com/pocroianu/ui.git#9e4445b2a2eb2779961afc5a7cbb62b1103499bf",
+    "@pocroianu/ui": "git+https://github.com/pocroianu/ui.git#318ce3882cfd25bae9db95b4b38446da0ed8a862",
     "lucide-preact": "0.344.0",
     "preact": "^10.26.0"
   },

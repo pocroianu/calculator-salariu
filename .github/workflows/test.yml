@@ -33,3 +33,6 @@ jobs:
 
       - name: Check TypeScript compilation
         run: npm run build
+
+      - name: Check salary inputs and responsive layout
+        run: npm run test:browser
