@@ -83,7 +83,7 @@ export default function AnnualSummaryView({
                 tone={i === 0 ? 'accent' : 'default'}
                 value={
                   <span data-testid={id}>
-                    <AnimatedNumber value={value} format={i === 3 ? (n) => format(n) + '%' : money} />
+                    <AnimatedNumber instant value={value} format={i === 3 ? (n) => format(n) + '%' : money} />
                   </span>
                 }
               />

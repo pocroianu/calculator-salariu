@@ -381,7 +381,7 @@ function App() {
                       '—'
                     ) : (
                       <AnimatedNumber
-                        key={unit + rate}
+                        instant
                         value={value}
                         format={i === 3 ? (n) => format(n) + '%' : money}
                       />
@@ -538,7 +538,7 @@ function App() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label="−"
+                        aria-label={ro ? 'Elimină o persoană din întreținere' : 'Remove a dependent'}
                         disabled={!dependents}
                         onClick={() => setDependents(dependents - 1)}
                       >
@@ -559,7 +559,7 @@ function App() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label="+"
+                        aria-label={ro ? 'Adaugă o persoană în întreținere' : 'Add a dependent'}
                         disabled={dependents === MAX_DEPENDENTS}
                         onClick={() => setDependents(dependents + 1)}
                       >

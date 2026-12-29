@@ -131,6 +131,10 @@ select,
 .stepper {
   gap: 0.25rem;
 }
+.stepper .pui-btn {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
 .stepper input {
   width: 3rem;
   text-align: center;
