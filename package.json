@@ -12,9 +12,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pocroianu/blood-ui": "git+https://github.com/pocroianu/blood-ui.git#249c44341af3568fff0321b7e44d35acfe86630d",
-    "preact": "^10.26.0",
-    "lucide-preact": "0.344.0"
+    "@pocroianu/ui": "git+https://github.com/pocroianu/ui.git#9e4445b2a2eb2779961afc5a7cbb62b1103499bf",
+    "lucide-preact": "0.344.0",
+    "preact": "^10.26.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",

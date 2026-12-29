@@ -1,4 +1,4 @@
-import { Card, CardTitle } from '@pocroianu/blood-ui/preact';
+import { Card, CardTitle, Meter } from '@pocroianu/ui/preact';
 import type { Translations, Language } from '../i18n/translations';
 
 interface Props {
@@ -16,10 +16,15 @@ export default function TaxRateGauge({ t, rate, average, format, annual }: Props
         <CardTitle>{t.effectiveTaxRateGauge}</CardTitle>
         <b data-testid="effective-tax-rate-value">{format(rate)}%</b>
       </div>
-      <div className="track">
-        <div style={{ width: rate * 2 + '%' }} />
-        <i style={{ left: average * 2 + '%' }} />
-      </div>
+      <Meter
+        className="gauge-meter"
+        label={t.effectiveTaxRateGauge}
+        value={rate}
+        max={50}
+        valueText={format(rate) + '%'}
+        reference={average}
+        color="var(--pui-accent)"
+      />
       <div className="between">
         <small>0%</small>
         <small data-testid="romanian-avg-rate">

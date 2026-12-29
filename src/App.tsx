@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/compat';
-import { Check, Copy, Globe2, RotateCcw, Minus, Plus } from 'lucide-preact';
+import { Check, Copy, Globe2, RotateCcw } from 'lucide-preact';
 import {
   AppShell,
   Header,
   Footer,
   ThemeToggle,
   useTheme,
-  MetricStrip,
-  StatCard,
+  ResultPanel,
+  ResultFact,
   AnimatedNumber,
   NumberSliderInput,
   SegmentedControl,
@@ -27,7 +27,10 @@ import {
   Badge,
   Tooltip,
   Separator,
-} from '@pocroianu/blood-ui/preact';
+  SelectField,
+  StepperField,
+  TextField,
+} from '@pocroianu/ui/preact';
 import mark from './mark.svg';
 import { grossForNet, parseAmount } from './lib/salaryInput';
 import AnnualSummaryView from './components/AnnualSummaryView';
@@ -366,31 +369,33 @@ function App() {
               />
             </div>
           </div>
-          <MetricStrip>
-            {stats.map(({ label, value }, i) => (
-              <StatCard
+          <ResultPanel
+            label={stats[0].label}
+            value={
+              <span aria-live="polite" data-testid="net-salary-result">
+                {invalid ? '—' : <AnimatedNumber instant value={netSalary} format={money} />}
+              </span>
+            }
+            share={takeHome / 100}
+          >
+            {stats.slice(1).map(({ label, value }) => (
+              <ResultFact
                 key={label}
                 label={label}
-                tone={i === 0 ? 'accent' : 'default'}
                 value={
-                  <span
-                    aria-live={i === 0 ? 'polite' : undefined}
-                    data-testid={i === 0 ? 'net-salary-result' : undefined}
-                  >
-                    {invalid ? (
-                      '—'
-                    ) : (
-                      <AnimatedNumber
-                        instant
-                        value={value}
-                        format={i === 3 ? (n) => format(n) + '%' : money}
-                      />
-                    )}
-                  </span>
+                  invalid ? (
+                    '—'
+                  ) : (
+                    <AnimatedNumber
+                      instant
+                      value={value}
+                      format={label === shareLabel ? (n) => format(n) + '%' : money}
+                    />
+                  )
                 }
               />
             ))}
-          </MetricStrip>
+          </ResultPanel>
           <div className="dashboard">
             <div className="stack">
               <Card>
@@ -419,19 +424,18 @@ function App() {
                     }}
                   />
                   {euro && (
-                    <label className="between">
-                      {ro ? 'Curs orientativ' : 'Indicative rate'} 1 EUR
-                      <span>
-                        <input
-                          aria-label="RON / EUR"
-                          className="exchange"
-                          inputMode="decimal"
-                          value={exchange}
-                          onChange={(e) => setExchange(e.currentTarget.value)}
-                        />{' '}
-                        RON
-                      </span>
-                    </label>
+                    <div className="between">
+                      <label htmlFor="exchange">{ro ? 'Curs orientativ' : 'Indicative rate'} 1 EUR</label>
+                      <TextField
+                        id="exchange"
+                        className="short-field"
+                        aria-label="RON / EUR"
+                        inputMode="decimal"
+                        suffix="RON"
+                        value={exchange}
+                        onChange={setExchange}
+                      />
+                    </div>
                   )}
                   <div>
                     <label htmlFor="salary">
@@ -513,19 +517,18 @@ function App() {
                         {t.monthly}. {t.mealTicketsHint}
                       </small>
                     </div>
-                    <div className="tickets">
-                      <input
-                        id="tickets"
-                        type="number"
-                        min="0"
-                        max={MAX_MEAL_TICKET_VALUE}
-                        step="any"
-                        value={mealTicketValue || ''}
-                        placeholder="0"
-                        onChange={(e) => setMealTicketValue(Math.max(0, Number(e.currentTarget.value)))}
-                      />
-                      RON
-                    </div>
+                    <TextField
+                      id="tickets"
+                      className="short-field"
+                      type="number"
+                      min="0"
+                      max={MAX_MEAL_TICKET_VALUE}
+                      step="any"
+                      suffix="RON"
+                      value={mealTicketValue || ''}
+                      placeholder="0"
+                      onChange={(value) => setMealTicketValue(Math.max(0, Number(value)))}
+                    />
                   </div>
                   {mealTicketValue > MAX_MEAL_TICKET_VALUE && (
                     <p>
@@ -534,38 +537,14 @@ function App() {
                   )}
                   <div className="between">
                     <label htmlFor="people">{t.dependents}</label>
-                    <div className="stepper">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={ro ? 'Elimină o persoană din întreținere' : 'Remove a dependent'}
-                        disabled={!dependents}
-                        onClick={() => setDependents(dependents - 1)}
-                      >
-                        <Minus />
-                      </Button>
-                      <input
-                        id="people"
-                        type="number"
-                        min="0"
-                        max={MAX_DEPENDENTS}
-                        value={dependents}
-                        onChange={(e) =>
-                          setDependents(
-                            Math.min(MAX_DEPENDENTS, Math.max(0, Math.floor(Number(e.currentTarget.value)))),
-                          )
-                        }
-                      />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={ro ? 'Adaugă o persoană în întreținere' : 'Add a dependent'}
-                        disabled={dependents === MAX_DEPENDENTS}
-                        onClick={() => setDependents(dependents + 1)}
-                      >
-                        <Plus />
-                      </Button>
-                    </div>
+                    <StepperField
+                      id="people"
+                      max={MAX_DEPENDENTS}
+                      value={dependents}
+                      onChange={setDependents}
+                      decreaseLabel={ro ? 'Elimină o persoană din întreținere' : 'Remove a dependent'}
+                      increaseLabel={ro ? 'Adaugă o persoană în întreținere' : 'Add a dependent'}
+                    />
                   </div>
                   <Separator />
                   <BonusCalculator
@@ -594,34 +573,28 @@ function App() {
                   </div>
                 </CardHeader>
                 <div className="inline-group">
-                  <select
-                    aria-label={t.selectMonth}
+                  <SelectField
+                    label={t.selectMonth}
+                    hideLabel
                     data-testid="month-selector"
                     value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(+e.currentTarget.value)}
-                  >
-                    {t.months.map((month, i) => (
-                      <option key={month} value={i}>
-                        {month}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={t.selectYear}
+                    onChange={setSelectedMonth}
+                    options={t.months.map((label, value) => ({ label, value }))}
+                  />
+                  <SelectField
+                    label={t.selectYear}
+                    hideLabel
                     value={selectedYear}
-                    onChange={(e) => setSelectedYear(+e.currentTarget.value)}
-                  >
-                    {Array.from(
+                    onChange={setSelectedYear}
+                    options={Array.from(
                       new Set([
                         ...availableYears,
                         ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i),
                       ]),
                     )
                       .sort()
-                      .map((y) => (
-                        <option key={y}>{y}</option>
-                      ))}
-                  </select>
+                      .map((value) => ({ value, label: String(value) }))}
+                  />
                   <Button
                     className="primary"
                     data-testid="save-entry-btn"

@@ -1,4 +1,4 @@
-import { BreakdownList, BreakdownRow } from '@pocroianu/blood-ui/preact';
+import { BreakdownList, BreakdownRow, Meter } from '@pocroianu/ui/preact';
 import { Building2, ChevronDown } from 'lucide-preact';
 import type { Translations, Language } from '../i18n/translations';
 
@@ -50,9 +50,14 @@ export default function EmployerCostPanel({
           value={<span data-testid="employee-receives">{money(netSalary)}</span>}
         />
       </BreakdownList>
-      <div className="track">
-        <div style={{ width: ratio + '%' }} />
-      </div>
+      <Meter
+        className="gauge-meter"
+        label={t.employeeReceives}
+        value={ratio}
+        max={100}
+        valueText={format(ratio) + '%'}
+        color="var(--pui-accent)"
+      />
       <div className="between">
         <small>
           {t.net} {format(ratio)}%

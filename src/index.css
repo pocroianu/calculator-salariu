@@ -1,4 +1,4 @@
-﻿/* Hallmark | Salary calculator | Editorial dashboard | Live salary and deductions */
+﻿/* Salary calculator: one engraved result, then the controls beside what they change. */
 /* Critique: Keep gross and net visible together, including on narrow screens. */
 html,
 body {
@@ -6,12 +6,16 @@ body {
 }
 .workspace {
   padding-block: 1rem 3rem;
-  gap: 1.75rem;
+  gap: 2rem;
 }
 h1 {
   margin: 0;
-  font: 500 clamp(2rem, 4vw, 3rem)/1.1 var(--pui-font-display);
-  letter-spacing: -0.035em;
+  font-family: var(--pui-font-display);
+  font-stretch: var(--pui-font-wide);
+  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
 }
 h1,
 .pui-card-title {
@@ -35,8 +39,6 @@ small {
 }
 .between,
 .inline-group,
-.tickets,
-.stepper,
 .disclosure {
   display: flex;
   align-items: center;
@@ -54,25 +56,15 @@ small {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 1.25rem;
+  gap: 1.5rem;
 }
 .dashboard {
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   align-items: start;
 }
-.pui-strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.pui-stat-card:first-child {
-  background: var(--pui-tint);
-  border-color: var(--pui-tint);
-}
 .pui-stat-value,
 .pui-row-value {
   overflow-wrap: anywhere;
-}
-.pui-stat-value {
-  font-size: clamp(1.15rem, 2.1vw, 1.55rem);
 }
 .pui-card-head {
   align-items: center;
@@ -109,39 +101,14 @@ small {
   margin-top: 0.35rem;
 }
 .pui-input-box #salary {
-  font-size: 1.65rem;
-  font-weight: 600;
+  font-size: 1.9rem;
 }
-select,
-.exchange,
-.tickets input,
-.stepper input {
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  background: var(--pui-bg);
-  color: var(--pui-ink);
-  padding: 0.5rem;
-  border: 1px solid var(--pui-line-strong);
-  border-radius: var(--pui-radius-sm);
+.short-field {
+  width: 8.5rem;
 }
-.exchange,
-.tickets input {
-  width: 6rem;
-}
-.stepper {
-  gap: 0.25rem;
-}
-.stepper .pui-btn {
-  min-width: 2.5rem;
-  min-height: 2.5rem;
-}
-.stepper input {
-  width: 3rem;
-  text-align: center;
-  appearance: textfield;
-}
-.stepper input::-webkit-inner-spin-button {
-  appearance: none;
+.row-meter {
+  min-width: 4rem;
+  margin-top: 0.35rem;
 }
 .error,
 .pui-btn.error {
@@ -161,44 +128,11 @@ details[open] .disclosure svg:last-child {
 details[open] .disclosure {
   margin-bottom: 0.8rem;
 }
-.track {
-  position: relative;
-  background: var(--pui-soft);
-  border-radius: var(--pui-radius-pill);
-  margin: 1rem 0 0.45rem;
-}
-.track div {
-  height: 0.65rem;
-  background: var(--pui-accent);
-  border-radius: inherit;
-}
-.track i {
-  position: absolute;
-  inset-block: -0.2rem;
-  width: 2px;
-  background: var(--pui-ink);
+.gauge-meter {
+  margin: 1rem 0 0.6rem;
 }
 .gauge p {
   margin-top: 0.6rem;
-}
-.table-scroll {
-  overflow-x: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-  font-size: 0.875rem;
-}
-th,
-td {
-  text-align: left;
-  padding: 0.7rem;
-  border-bottom: 1px solid var(--pui-line);
-}
-td div {
-  margin-top: 0.35rem;
-  border-radius: var(--pui-radius-pill);
 }
 .print-only {
   display: none;
@@ -207,11 +141,12 @@ td div {
   .dashboard {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pui-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 600px) {
+  .row-meter {
+    width: 5.5rem;
+    margin-left: auto;
+  }
   .pui-wrap {
     padding-inline: 0.875rem;
   }
@@ -234,13 +169,13 @@ td div {
   .dashboard {
     gap: 1rem;
   }
-  .pui-strip {
-    gap: 0.5rem;
+  .report .pui-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pui-stat-card {
-    padding: 0.75rem;
+  .report .pui-stat-card {
+    padding: 0.9rem;
   }
-  .pui-stat-value {
+  .report .pui-stat-value {
     font-size: clamp(1rem, 4.2vw, 1.25rem);
   }
   .pui-card {
@@ -282,14 +217,10 @@ td div {
   tr {
     break-inside: avoid;
   }
-  .table-scroll {
-    overflow: visible;
-  }
-  table {
+  .pui-table {
     font-size: 9pt;
   }
-  th,
-  td {
+  .pui-table :is(th, td) {
     padding: 0.25rem;
   }
 }
