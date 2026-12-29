@@ -1,26 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Globe2, RotateCcw, Minus, Plus } from 'lucide-react';
 import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  Check,
-  Copy,
-  FileText,
-  Globe2,
-  Moon,
-  RotateCcw,
-  Sun,
-  SlidersHorizontal,
-  PieChart,
-  Wallet,
-  Building2,
-  Percent,
-  Banknote,
-  Minus,
-  Plus,
-} from 'lucide-react';
+  AppShell,
+  Header,
+  Footer,
+  ThemeToggle,
+  useTheme,
+  MetricStrip,
+  StatCard,
+  AnimatedNumber,
+  NumberSliderInput,
+  SegmentedControl,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  BreakdownBar,
+  BreakdownList,
+  BreakdownRow,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Badge,
+  Tooltip,
+  Separator,
+} from '@pocroianu/ui';
 import mark from './mark.svg';
-import Distribution from './components/Distribution';
 import { grossForNet, parseAmount } from './lib/salaryInput';
 import AnnualSummaryView from './components/AnnualSummaryView';
 import BonusCalculator from './components/BonusCalculator';
@@ -38,46 +46,12 @@ import {
   calculateEmployerCostBreakdown,
   calculateSalaryBreakdown,
 } from './lib/tax';
-import {
-  applyDarkMode,
-  getSystemThemePreference,
-  loadSalaryHistory,
-  loadThemePreference,
-  saveSalaryHistory,
-  saveThemePreference,
-  type ThemePreference,
-} from './lib/storage';
+import { loadSalaryHistory, saveSalaryHistory, getSystemThemePreference } from './lib/storage';
 import type { AnnualSummary, SalaryEntry, TaxRegime } from './types';
-
-function Switch({
-  labels,
-  second,
-  change,
-  name,
-}: {
-  labels: [string, string];
-  second: boolean;
-  change: (value: boolean) => void;
-  name: string;
-}) {
-  return (
-    <div className="segments" role="group" aria-label={name}>
-      {labels.map((label, i) => (
-        <button key={label} aria-pressed={Boolean(i) === second} onClick={() => change(Boolean(i))}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function App() {
   const [language, setLanguage] = useState<Language>('ro');
-  const [themePreference, setThemePreference] = useState<ThemePreference>(() => loadThemePreference());
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    const pref = loadThemePreference();
-    return pref === 'dark' || (pref === 'system' && getSystemThemePreference());
-  });
+  const { theme, setTheme } = useTheme();
   const [mealTicketValue, setMealTicketValue] = useState<number>(0);
   const [dependents, setDependents] = useState<number>(0);
   const [isYearly, setIsYearly] = useState(false);
@@ -86,7 +60,6 @@ function App() {
 
   const [showBonusCalculator, setShowBonusCalculator] = useState(false);
   const [bonusAmount, setBonusAmount] = useState<number>(0);
-  const [showAnnualSummary, setShowAnnualSummary] = useState(false);
   const [salaryHistory, setSalaryHistory] = useState<SalaryEntry[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -139,18 +112,21 @@ function App() {
   const shareLabel = ro ? 'Procent net' : 'Take-home rate';
   const salaryLabel = reverse ? netLabel : grossLabel;
   const items = [
-    { label: netLabel, value: netSalary, color: 'var(--net)' },
-    { label: ro ? 'CAS · Pensie' : 'CAS · Pension', value: social, color: 'var(--cas)' },
-    { label: ro ? 'CASS · Sănătate' : 'CASS · Health', value: health, color: 'var(--cass)' },
-    { label: ro ? 'Impozit pe venit' : 'Income tax', value: tax, color: 'var(--tax)' },
-    { label: 'CAM', value: employerCAM, color: 'var(--cam)' },
+    { label: netLabel, value: netSalary },
+    { label: ro ? 'CAS – Pensie' : 'CAS – Pension', value: social },
+    { label: ro ? 'CASS – Sănătate' : 'CASS – Health', value: health },
+    { label: ro ? 'Impozit pe venit' : 'Income tax', value: tax },
+    { label: 'CAM', value: employerCAM },
   ];
+  const locale = ro ? 'ro-RO' : 'en-US';
   const stats = [
-    { icon: Wallet, label: netLabel, value: money(netSalary) },
-    { icon: Banknote, label: grossLabel, value: money(base) },
-    { icon: Building2, label: costLabel, value: money(totalCostToEmployer) },
-    { icon: Percent, label: shareLabel, value: format(takeHome) + '%' },
+    { label: netLabel, value: netSalary },
+    { label: grossLabel, value: base },
+    { label: costLabel, value: totalCostToEmployer },
+    { label: shareLabel, value: takeHome },
   ];
+  const presets = [4050, 6000, 10000, 15000];
+  const displayAmount = (n: number) => Number(((n * period) / rate).toFixed(2));
   const sliderMax = Math.min(MAX_SALARY / period, Math.max(20000, Number.isFinite(amount) ? amount : 0));
   const changeAmount = (value: number) => {
     setDraft(null);
@@ -301,16 +277,6 @@ function App() {
     return salaryHistory.find((entry) => entry.month === selectedMonth && entry.year === selectedYear);
   }, [salaryHistory, selectedMonth, selectedYear]);
 
-  const toggleDarkMode = useCallback(() => {
-    setIsDarkMode((prev) => {
-      const newIsDark = !prev;
-      const newPreference: ThemePreference = newIsDark ? 'dark' : 'light';
-      setThemePreference(newPreference);
-      saveThemePreference(newPreference);
-      return newIsDark;
-    });
-  }, []);
-
   useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
       if (event.altKey && event.key === 'l') {
@@ -318,63 +284,49 @@ function App() {
       }
 
       if (event.altKey && event.key === 'd') {
-        toggleDarkMode();
+        const dark = theme === 'dark' || (theme === 'system' && getSystemThemePreference());
+        setTheme(dark ? 'light' : 'dark');
       }
     };
 
     window.addEventListener('keydown', handleKeyPress);
     return () => window.removeEventListener('keydown', handleKeyPress);
-  }, [toggleDarkMode]);
-
-  useEffect(() => {
-    applyDarkMode(isDarkMode);
-  }, [isDarkMode]);
-
-  useEffect(() => {
-    if (themePreference !== 'system') return;
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (event: MediaQueryListEvent) => {
-      setIsDarkMode(event.matches);
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [themePreference]);
+  }, [theme, setTheme]);
 
   return (
-    <div className="shell">
-      <header>
-        <div className="wrap between">
-          <div className="brand">
-            <img src={mark} alt="" width="36" />
-            Salariu
-          </div>
-          <nav>
-            <button
-              data-testid="view-annual-summary-btn"
-              title={showAnnualSummary ? t.backToCalculator : t.viewAnnualSummary}
-              onClick={() => setShowAnnualSummary(!showAnnualSummary)}
-            >
-              {showAnnualSummary ? <ArrowLeft /> : <FileText />}
-              <span>{showAnnualSummary ? t.calculator : ro ? 'Rezumat anual' : 'Annual summary'}</span>
-            </button>
-            <button title="Alt + L" onClick={() => setLanguage(ro ? 'en' : 'ro')}>
-              <Globe2 />
-              {language.toUpperCase()}
-            </button>
-            <button
-              title={isDarkMode ? t.lightMode : t.darkMode}
-              data-testid="dark-mode-toggle"
-              onClick={toggleDarkMode}
-            >
-              {isDarkMode ? <Sun /> : <Moon />}
-            </button>
-          </nav>
-        </div>
-      </header>
-      <main className="wrap">
-        {showAnnualSummary ? (
+    <AppShell
+      className="pui-nums"
+      header={
+        <Header
+          brand={
+            <>
+              <img src={mark} width="30" alt="" />
+              Salariu
+            </>
+          }
+          actions={
+            <>
+              <Button variant="ghost" size="sm" title="Alt + L" onClick={() => setLanguage(ro ? 'en' : 'ro')}>
+                <Globe2 />
+                {language.toUpperCase()}
+              </Button>
+              <ThemeToggle />
+            </>
+          }
+        />
+      }
+      footer={
+        <Footer>{ro ? 'Calcule orientative pentru România, 2025.' : 'Estimates for Romania, 2025.'}</Footer>
+      }
+    >
+      <Tabs defaultValue="salary" className="pui-wrap workspace">
+        <TabsList label={ro ? 'Vizualizare' : 'View'}>
+          <TabsTrigger value="salary">{t.calculator}</TabsTrigger>
+          <TabsTrigger value="history">
+            <span data-testid="view-annual-summary-btn">{ro ? 'Rezumat anual' : 'Annual summary'}</span>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="history">
           <AnnualSummaryView
             {...{
               t,
@@ -389,78 +341,76 @@ function App() {
             }}
             formatNumber={format}
           />
-        ) : (
-          <>
-            <div className="heading between">
-              <div className="inline-group">
-                <h1>{ro ? 'Calculator salariu' : 'Salary calculator'}</h1>
-                <span className="country">
-                  <i />
-                  RO · 2025
-                </span>
-              </div>
-              <div className="inline-group">
-                <Switch
-                  name={t.period}
-                  labels={[t.monthly, t.yearly]}
-                  second={isYearly}
-                  change={setIsYearly}
-                />
-                <Switch
-                  name={ro ? 'Monedă' : 'Currency'}
-                  labels={['RON', 'EUR']}
-                  second={euro}
-                  change={setEuro}
-                />
-              </div>
+        </TabsContent>
+        <TabsContent value="salary" className="stack">
+          <div className="between">
+            <div className="inline-group">
+              <h1>{ro ? 'Calculator salariu' : 'Salary calculator'}</h1>
+              <Badge tone="accent">RO 2025</Badge>
             </div>
-            <section className="hero" aria-live="polite">
-              <svg aria-hidden="true" viewBox="0 0 1100 160" preserveAspectRatio="none">
-                {Array.from({ length: 40 }, (_, i) => (
-                  <path
-                    key={i}
-                    d={`M-20 ${120 + i * 3} C320 ${240 - i * 3} 380 ${62 + i * 6} 650 ${155 + i * 2} S965 ${-100 + i * 6} 1140 ${-12 + i * 4}`}
-                  />
-                ))}
-              </svg>
-              {stats.map(({ icon: Icon, label, value }, i) => (
-                <div key={label}>
-                  <span>
-                    <Icon />
-                    {label}
-                  </span>
-                  <strong data-testid={i === 0 ? 'net-salary-result' : undefined} key={value}>
+            <div className="inline-group">
+              <SegmentedControl
+                label={t.period}
+                value={isYearly ? 'year' : 'month'}
+                onChange={(v) => setIsYearly(v === 'year')}
+                options={[
+                  { label: t.monthly, value: 'month' },
+                  { label: t.yearly, value: 'year' },
+                ]}
+              />
+              <SegmentedControl
+                label={ro ? 'Monedă' : 'Currency'}
+                value={unit}
+                onChange={(v) => setEuro(v === 'EUR')}
+                options={['RON', 'EUR'].map((value) => ({ value, label: value }))}
+              />
+            </div>
+          </div>
+          <MetricStrip>
+            {stats.map(({ label, value }, i) => (
+              <StatCard
+                key={label}
+                label={label}
+                tone={i === 0 ? 'accent' : 'default'}
+                value={
+                  <span
+                    aria-live={i === 0 ? 'polite' : undefined}
+                    data-testid={i === 0 ? 'net-salary-result' : undefined}
+                  >
                     {invalid ? (
                       '—'
-                    ) : i === 3 ? (
-                      value
                     ) : (
-                      <>
-                        {value.split(' ')[0]} <em>{unit}</em>
-                      </>
+                      <AnimatedNumber
+                        key={unit + rate}
+                        value={value}
+                        format={i === 3 ? (n) => format(n) + '%' : money}
+                      />
                     )}
-                  </strong>
-                </div>
-              ))}
-            </section>
-            <div className="dashboard">
-              <div className="stack">
-                <section className="panel controls">
-                  <div className="between">
-                    <h2>
-                      <SlidersHorizontal />
-                      {ro ? 'Date salariale' : 'Salary settings'}
-                    </h2>
-                    <button className="quiet" onClick={handleReset}>
-                      <RotateCcw />
-                      {t.reset}
-                    </button>
-                  </div>
-                  <Switch
-                    name={t.calculator}
-                    labels={[t.gross + ' → ' + t.net, t.net + ' → ' + t.gross]}
-                    second={reverse}
-                    change={(next) => {
+                  </span>
+                }
+              />
+            ))}
+          </MetricStrip>
+          <div className="dashboard">
+            <div className="stack">
+              <Card>
+                <CardHeader>
+                  <CardTitle>{ro ? 'Date salariale' : 'Salary settings'}</CardTitle>
+                  <Button size="sm" variant="ghost" onClick={handleReset}>
+                    <RotateCcw />
+                    {t.reset}
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <SegmentedControl
+                    label={t.calculator}
+                    value={reverse ? 'net' : 'gross'}
+                    options={[
+                      { value: 'gross', label: t.gross + ' → ' + t.net },
+                      { value: 'net', label: t.net + ' → ' + t.gross },
+                    ]}
+                    onChange={(value) => {
+                      const next = value === 'net';
                       if (next !== reverse) {
                         changeAmount(invalid ? DEFAULT_SALARY : next ? monthly.netSalary : grossSalary);
                         setPreferredGross(next && !invalid ? grossSalary : undefined);
@@ -470,7 +420,7 @@ function App() {
                   />
                   {euro && (
                     <label className="between">
-                      {ro ? 'Curs orientativ' : 'Indicative rate'} · 1 EUR
+                      {ro ? 'Curs orientativ' : 'Indicative rate'} 1 EUR
                       <span>
                         <input
                           aria-label="RON / EUR"
@@ -485,9 +435,9 @@ function App() {
                   )}
                   <div>
                     <label htmlFor="salary">
-                      {salaryLabel} · {(isYearly ? t.yearly : t.monthly).toLowerCase()}
+                      {salaryLabel} {(isYearly ? t.yearly : t.monthly).toLowerCase()}
                     </label>
-                    <div className="amount">
+                    <div className="pui-input-box">
                       <input
                         id="salary"
                         inputMode="decimal"
@@ -521,49 +471,48 @@ function App() {
                             : t.invalidInput}
                       </p>
                     )}
-                    <input
-                      type="range"
-                      min="1"
-                      step="1"
-                      max={sliderMax}
-                      aria-label={salaryLabel}
-                      aria-valuetext={money(amount * period)}
-                      value={Number.isFinite(amount) ? amount : 1}
-                      style={{
-                        backgroundSize: (invalid ? 0 : (100 * amount) / sliderMax) + '% 5px, 100% 5px',
-                      }}
-                      onChange={(e) => changeAmount(Number(e.target.value))}
-                    />
-                    <div className="presets">
-                      {[4050, 6000, 10000, 15000].map((n) => (
-                        <button
-                          key={n}
-                          disabled={!validRate}
-                          aria-pressed={amount === n}
-                          onClick={() => changeAmount(n)}
-                        >
-                          {validRate ? format((n * period) / rate) : '—'}
-                        </button>
-                      ))}
-                    </div>
+
+                    {/* The shared field clamps on blur. Keep live locale parsing and exact monthly RON presets. */}
+                    {validRate && (
+                      <NumberSliderInput
+                        className="salary-range"
+                        label={salaryLabel + ' (' + unit + ')'}
+                        locale={locale}
+                        min={0.01}
+                        step={0.01}
+                        max={displayAmount(sliderMax)}
+                        value={Number.isFinite(amount) ? displayAmount(amount) : 0}
+                        presets={presets.map(displayAmount)}
+                        onChange={(value) =>
+                          changeAmount(
+                            presets.find((n) => displayAmount(n) === value) ?? (value * rate) / period,
+                          )
+                        }
+                      />
+                    )}
                   </div>
-                  <div className="between regime">
+                  <Separator />
+                  <div className="between">
                     <b>{ro ? 'Regim fiscal' : 'Tax regime'}</b>
-                    <Switch
-                      name={t.taxRegime}
-                      labels={[t.standardTax, t.itSectorTax]}
-                      second={taxRegime === 'it_sector'}
-                      change={(it) => setTaxRegime(it ? 'it_sector' : 'standard')}
+                    <SegmentedControl<TaxRegime>
+                      label={t.taxRegime}
+                      value={taxRegime}
+                      options={[
+                        { label: t.standardTax, value: 'standard' },
+                        { label: t.itSectorTax, value: 'it_sector' },
+                      ]}
+                      onChange={setTaxRegime}
                     />
                   </div>
                   {taxRegime === 'it_sector' && <p data-testid="it-regime-card">{t.itExemptionInfo}</p>}
                   <div className="between">
-                    <label htmlFor="tickets">
-                      {t.mealTicketsLabel}
+                    <div className="ticket-label">
+                      <label htmlFor="tickets">{t.mealTicketsLabel}</label>
+                      <Tooltip label={t.mealTicketsLabel}>{t.tooltips.mealTickets}</Tooltip>
                       <small>
-                        {t.monthly} · {t.mealTicketsHint}
+                        {t.monthly}. {t.mealTicketsHint}
                       </small>
-                    </label>
+                    </div>
                     <div className="tickets">
                       <input
                         id="tickets"
@@ -580,19 +529,21 @@ function App() {
                   </div>
                   {mealTicketValue > MAX_MEAL_TICKET_VALUE && (
                     <p>
-                      {ro ? 'Plafon aplicat' : 'Applied cap'} · {format(MAX_MEAL_TICKET_VALUE)} RON
+                      {ro ? 'Plafon aplicat' : 'Applied cap'} {format(MAX_MEAL_TICKET_VALUE)} RON
                     </p>
                   )}
                   <div className="between">
                     <label htmlFor="people">{t.dependents}</label>
                     <div className="stepper">
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         aria-label="−"
                         disabled={!dependents}
                         onClick={() => setDependents(dependents - 1)}
                       >
                         <Minus />
-                      </button>
+                      </Button>
                       <input
                         id="people"
                         type="number"
@@ -605,16 +556,20 @@ function App() {
                           )
                         }
                       />
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         aria-label="+"
                         disabled={dependents === MAX_DEPENDENTS}
                         onClick={() => setDependents(dependents + 1)}
                       >
                         <Plus />
-                      </button>
+                      </Button>
                     </div>
                   </div>
+                  <Separator />
                   <BonusCalculator
+                    locale={locale}
                     {...{
                       t,
                       isYearly,
@@ -627,144 +582,128 @@ function App() {
                     }}
                     bonusBreakdown={calculateBonusBreakdown(bonusAmount)}
                   />
-                </section>
-                <section className="panel save">
-                  <h2>
-                    <CalendarDays />
-                    {ro ? 'Istoric lunar' : 'Monthly history'}
-                  </h2>
-                  <div className="inline-group">
-                    <select
-                      aria-label={t.selectMonth}
-                      data-testid="month-selector"
-                      value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(+e.target.value)}
-                    >
-                      {t.months.map((month, i) => (
-                        <option key={month} value={i}>
-                          {month}
-                        </option>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>{ro ? 'Istoric lunar' : 'Monthly history'}</CardTitle>
+                    <CardDescription>
+                      {ro ? 'Salvează luna în acest browser.' : 'Save this month in this browser.'}
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <div className="inline-group">
+                  <select
+                    aria-label={t.selectMonth}
+                    data-testid="month-selector"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(+e.target.value)}
+                  >
+                    {t.months.map((month, i) => (
+                      <option key={month} value={i}>
+                        {month}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t.selectYear}
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(+e.target.value)}
+                  >
+                    {Array.from(
+                      new Set([
+                        ...availableYears,
+                        ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i),
+                      ]),
+                    )
+                      .sort()
+                      .map((y) => (
+                        <option key={y}>{y}</option>
                       ))}
-                    </select>
-                    <select
-                      aria-label={t.selectYear}
-                      value={selectedYear}
-                      onChange={(e) => setSelectedYear(+e.target.value)}
-                    >
-                      {Array.from(
-                        new Set([
-                          ...availableYears,
-                          ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i),
-                        ]),
-                      )
-                        .sort()
-                        .map((y) => (
-                          <option key={y}>{y}</option>
-                        ))}
-                    </select>
-                    <button
-                      className="primary"
-                      data-testid="save-entry-btn"
-                      disabled={invalid || isYearly}
-                      onClick={handleSaveEntry}
-                    >
-                      {entrySaved ? t.entrySaved : existingEntry ? t.update : t.saveEntry}
-                      <ArrowRight />
-                    </button>
-                  </div>
-                  {isYearly ? (
-                    <p>{ro ? 'Alege Lunar pentru a salva.' : 'Select Monthly to save.'}</p>
-                  ) : (
-                    existingEntry && <p>{t.entryExists}</p>
-                  )}
-                </section>
-              </div>
-
-              <div className="stack">
-                <section className="panel results">
-                  <div className="between">
-                    <h2>
-                      <PieChart />
-                      {ro ? 'Distribuția salariului' : 'Salary distribution'}
-                    </h2>
-                    <button className="copy" disabled={invalid} onClick={handleCopy} title={t.copy}>
-                      {copied ? <Check /> : <Copy />}
-                      <span>{copied ? t.copied : ro ? 'Copiază' : 'Copy'}</span>
-                    </button>
-                  </div>
+                  </select>
+                  <Button
+                    className="primary"
+                    data-testid="save-entry-btn"
+                    disabled={invalid || isYearly}
+                    onClick={handleSaveEntry}
+                  >
+                    {entrySaved ? t.entrySaved : existingEntry ? t.update : t.saveEntry}
+                  </Button>
+                </div>
+                {isYearly ? (
+                  <p>{ro ? 'Alege Lunar pentru a salva.' : 'Select Monthly to save.'}</p>
+                ) : (
+                  existingEntry && <p>{t.entryExists}</p>
+                )}
+              </Card>
+            </div>
+            <div className="stack">
+              <Card
+                title={ro ? 'Distribuția salariului' : 'Salary distribution'}
+                action={
+                  <Button variant="outline" size="sm" disabled={invalid} onClick={handleCopy} title={t.copy}>
+                    {copied ? <Check /> : <Copy />}
+                    <span>{copied ? t.copied : ro ? 'Copiază' : 'Copy'}</span>
+                  </Button>
+                }
+              >
+                <CardContent>
                   {copyFailed && <p role="alert">{ro ? 'Copiere indisponibilă' : 'Clipboard unavailable'}</p>}
                   {invalid ? (
                     <p>{ro ? 'Verifică datele salariale.' : 'Check your salary settings.'}</p>
                   ) : (
                     <>
-                      <Distribution
-                        items={items}
-                        money={money}
-                        format={format}
-                        totalLabel={tickets ? (ro ? 'Total cu tichete' : 'With tickets') : costLabel}
-                      />
+                      <BreakdownBar items={items} format={money} locale={locale} label={costLabel} />
                       {tickets > 0 && (
                         <p>
-                          {t.mealTicketsLabel} · {money(tickets)}. {t.tooltips.mealTickets}
+                          {t.mealTicketsLabel} {money(tickets)}. {t.tooltips.mealTickets}
                         </p>
                       )}
-                      <div className="ledger">
-                        <h3>{ro ? 'Contribuții angajat' : 'Employee deductions'}</h3>
-                        <div className="row">
-                          <span>
-                            {items[1].label} <small>{money(base)} × 25%</small>
-                          </span>
-                          <b>{money(social)}</b>
-                        </div>
-                        <div className="row">
-                          <span>
-                            {items[2].label} <small>{money(compensation)} × 10%</small>
-                          </span>
-                          <b>{money(health)}</b>
-                        </div>
+                      <Separator />
+                      <CardTitle>{ro ? 'Contribuții angajat' : 'Employee deductions'}</CardTitle>
+                      <BreakdownList>
+                        <BreakdownRow
+                          label={items[1].label}
+                          note={money(base) + ' × 25%'}
+                          value={money(social)}
+                        />
+                        <BreakdownRow
+                          label={items[2].label}
+                          note={money(compensation) + ' × 10%'}
+                          value={money(health)}
+                        />
                         {(deduction > 0 || dependents > 0) && (
-                          <div className="row" data-testid="personal-deduction-card">
-                            <span>
-                              {t.dependentsLabel}
-                              <small>
-                                {deduction
-                                  ? ro
-                                    ? 'Se scade din baza impozabilă'
-                                    : 'Reduces taxable income'
-                                  : t.noDeduction}
-                              </small>
-                            </span>
-                            <b>{money(deduction)}</b>
-                          </div>
+                          <BreakdownRow
+                            label={t.dependentsLabel}
+                            note={deduction ? t.tooltips.personalDeduction : t.noDeduction}
+                            value={<span data-testid="personal-deduction-card">{money(deduction)}</span>}
+                          />
                         )}
-                        <div className="row" data-testid="income-tax-card">
-                          <span>
-                            {items[3].label}
-                            <small>
-                              {money(Math.max(0, compensation - health - social - deduction))} × 10%
-                            </small>
-                          </span>
-                          <b>{money(tax)}</b>
-                        </div>
-                        <div className="row subtotal">
-                          <span>{ro ? 'Total rețineri' : 'Total deductions'}</span>
-                          <b>{money(health + social + tax)}</b>
-                        </div>
-                      </div>
+                        <BreakdownRow
+                          label={items[3].label}
+                          note={money(Math.max(0, compensation - health - social - deduction)) + ' × 10%'}
+                          value={<span data-testid="income-tax-card">{money(tax)}</span>}
+                        />
+                        <BreakdownRow
+                          emphasis="total"
+                          label={ro ? 'Total rețineri' : 'Total deductions'}
+                          value={money(health + social + tax)}
+                        />
+                      </BreakdownList>
                       <EmployerCostPanel
                         {...{ t, base, money, employerCAM, totalCostToEmployer, tickets, netSalary, format }}
                       />
                     </>
                   )}
-                </section>
-                {!invalid && <TaxRateGauge t={t} rate={100 - takeHome} average={average} format={format} />}
-              </div>
+                </CardContent>
+              </Card>
+              {!invalid && <TaxRateGauge t={t} rate={100 - takeHome} average={average} format={format} />}
             </div>
-          </>
-        )}
-      </main>
-    </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </AppShell>
   );
 }
-
 export default App;

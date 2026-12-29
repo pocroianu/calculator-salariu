@@ -3,7 +3,7 @@ import type { Translations, Language } from '../i18n/translations';
 import type { AnnualSummary, SalaryEntry } from '../types';
 import { ROMANIAN_AVG_TAX_RATE_STANDARD } from '../lib/tax';
 import TaxRateGauge from './TaxRateGauge';
-import Distribution from './Distribution';
+import { AnimatedNumber, MetricStrip, StatCard, BreakdownBar, Button, Card, EmptyState } from '@pocroianu/ui';
 
 interface Props {
   t: Translations[Language];
@@ -31,9 +31,9 @@ export default function AnnualSummaryView({
 }: Props) {
   const money = (n: number) => format(n) + ' RON';
   const items = [
-    { label: t.socialTotal, value: data.totalSocialInsurance, color: 'var(--cas)' },
-    { label: t.healthTotal, value: data.totalHealthInsurance, color: 'var(--cass)' },
-    { label: t.incomeTaxTotal, value: data.totalIncomeTax, color: 'var(--tax)' },
+    { label: t.socialTotal, value: data.totalSocialInsurance, color: 'var(--pui-series-1)' },
+    { label: t.healthTotal, value: data.totalHealthInsurance, color: 'var(--pui-series-2)' },
+    { label: t.incomeTaxTotal, value: data.totalIncomeTax, color: 'var(--pui-series-3)' },
   ];
   const maximum = Math.max(...yearEntries.map((e) => e.grossSalary + e.mealTickets));
   return (
@@ -51,48 +51,52 @@ export default function AnnualSummaryView({
               <option key={y}>{y}</option>
             ))}
           </select>
-          <button className="copy" onClick={() => window.print()}>
+          <Button variant="ghost" className="copy" onClick={() => window.print()}>
             <Printer />
             {t.printReport}
-          </button>
+          </Button>
           {!!yearEntries.length && (
-            <button className="quiet error" onClick={handleClearYear}>
+            <Button variant="ghost" className="quiet error" onClick={handleClearYear}>
               <Trash2 />
               {t.clearAllEntries}
-            </button>
+            </Button>
           )}
         </div>
       </div>
-      <div className="hidden print:block">
-        {selectedYear} · {t.generatedOn}{' '}
-        {new Date().toLocaleDateString(language === 'ro' ? 'ro-RO' : 'en-US')}
+      <div className="print-only">
+        {selectedYear}, {t.generatedOn} {new Date().toLocaleDateString(language === 'ro' ? 'ro-RO' : 'en-US')}
       </div>
       {!yearEntries.length ? (
-        <section className="panel">{t.noEntriesYet}</section>
+        <EmptyState title={t.noEntriesYet} />
       ) : (
         <>
-          <section className="hero">
-            <div>
-              <span>{t.totalNetIncome}</span>
-              <strong data-testid="total-net">{money(data.totalNet)}</strong>
-            </div>
-            <div>
-              <span>{t.totalGrossIncome}</span>
-              <strong data-testid="total-gross">{money(data.totalGross)}</strong>
-            </div>
-            <div>
-              <span>{t.totalTaxesPaid}</span>
-              <strong data-testid="total-taxes">{money(data.totalTaxes)}</strong>
-            </div>
-            <div>
-              <span>{t.effectiveTaxRate}</span>
-              <strong data-testid="effective-tax-rate">{format(data.effectiveTaxRate)}%</strong>
-            </div>
-          </section>
-          <section className="panel">
-            <h2>{t.taxDistribution}</h2>
-            <Distribution {...{ items, money, format }} totalLabel={t.taxes} />
-          </section>
+          <MetricStrip>
+            {[
+              { label: t.totalNetIncome, value: data.totalNet, id: 'total-net' },
+              { label: t.totalGrossIncome, value: data.totalGross, id: 'total-gross' },
+              { label: t.totalTaxesPaid, value: data.totalTaxes, id: 'total-taxes' },
+              { label: t.effectiveTaxRate, value: data.effectiveTaxRate, id: 'effective-tax-rate' },
+            ].map(({ label, value, id }, i) => (
+              <StatCard
+                key={label}
+                label={label}
+                tone={i === 0 ? 'accent' : 'default'}
+                value={
+                  <span data-testid={id}>
+                    <AnimatedNumber value={value} format={i === 3 ? (n) => format(n) + '%' : money} />
+                  </span>
+                }
+              />
+            ))}
+          </MetricStrip>
+          <Card title={t.taxDistribution}>
+            <BreakdownBar
+              items={items}
+              label={t.taxes}
+              format={money}
+              locale={language === 'ro' ? 'ro-RO' : 'en-US'}
+            />
+          </Card>
           <TaxRateGauge
             t={t}
             rate={data.effectiveTaxRate}
@@ -100,8 +104,7 @@ export default function AnnualSummaryView({
             format={format}
             annual
           />
-          <section className="panel">
-            <h2>{t.monthlyBreakdown}</h2>
+          <Card title={t.monthlyBreakdown}>
             <div className="table-scroll">
               <table data-testid="monthly-breakdown-table">
                 <thead>
@@ -124,7 +127,11 @@ export default function AnnualSummaryView({
                             <div
                               style={{
                                 width: (100 * value) / maximum + '%',
-                                background: ['var(--cas)', 'var(--tax)', 'var(--net)'][i],
+                                background: [
+                                  'var(--pui-series-1)',
+                                  'var(--pui-series-3)',
+                                  'var(--pui-series-0)',
+                                ][i],
                                 height: 4,
                               }}
                             />
@@ -132,13 +139,14 @@ export default function AnnualSummaryView({
                         ))}
                         <td>{entry.taxRegime === 'it_sector' ? t.itSectorTax : t.standardTax}</td>
                         <td>
-                          <button
+                          <Button
+                            variant="ghost"
                             className="quiet error"
                             title={t.deleteEntry + ' ' + t.months[entry.month]}
                             onClick={() => handleDeleteEntry(entry.id)}
                           >
                             <Trash2 />
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -156,7 +164,7 @@ export default function AnnualSummaryView({
                 </tfoot>
               </table>
             </div>
-          </section>
+          </Card>
         </>
       )}
     </div>

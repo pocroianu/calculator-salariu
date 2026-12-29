@@ -51,23 +51,3 @@ export const loadThemePreference = (): ThemePreference => {
     return 'system';
   }
 };
-
-export const saveThemePreference = (preference: ThemePreference): void => {
-  try {
-    getLocalStorage()?.setItem(DARK_MODE_STORAGE_KEY, preference);
-  } catch {
-    // Ignore storage failures so theme changes can still apply in-memory.
-  }
-};
-
-export const applyDarkMode = (isDark: boolean): void => {
-  if (typeof document === 'undefined') {
-    return;
-  }
-
-  if (isDark) {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-};

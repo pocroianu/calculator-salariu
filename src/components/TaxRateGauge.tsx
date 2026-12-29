@@ -1,4 +1,4 @@
-import { Gauge } from 'lucide-react';
+import { Card, CardTitle } from '@pocroianu/ui';
 import type { Translations, Language } from '../i18n/translations';
 
 interface Props {
@@ -11,15 +11,9 @@ interface Props {
 export default function TaxRateGauge({ t, rate, average, format, annual }: Props) {
   const delta = rate - average;
   return (
-    <section
-      className="panel gauge"
-      data-testid={annual ? 'annual-effective-tax-gauge' : 'effective-tax-rate-gauge'}
-    >
+    <Card className="gauge" data-testid={annual ? 'annual-effective-tax-gauge' : 'effective-tax-rate-gauge'}>
       <div className="between">
-        <h2>
-          <Gauge />
-          {t.effectiveTaxRateGauge}
-        </h2>
+        <CardTitle>{t.effectiveTaxRateGauge}</CardTitle>
         <b data-testid="effective-tax-rate-value">{format(rate)}%</b>
       </div>
       <div className="track">
@@ -29,15 +23,15 @@ export default function TaxRateGauge({ t, rate, average, format, annual }: Props
       <div className="between">
         <small>0%</small>
         <small data-testid="romanian-avg-rate">
-          {t.romanianAverage} · {format(average)}%
+          {t.romanianAverage} {format(average)}%
         </small>
         <small>50%</small>
       </div>
       <p data-testid="tax-comparison-message">
         {Math.abs(delta) <= 0.5
           ? t.atAverage
-          : (delta > 0 ? t.aboveAverage : t.belowAverage) + ' · ' + format(Math.abs(delta)) + ' pp'}
+          : (delta > 0 ? t.aboveAverage : t.belowAverage) + ' ' + format(Math.abs(delta)) + ' pp'}
       </p>
-    </section>
+    </Card>
   );
 }

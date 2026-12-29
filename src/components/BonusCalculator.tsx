@@ -1,9 +1,10 @@
-import { Gift, ChevronDown } from 'lucide-react';
+import { Switch, NumberSliderInput, BreakdownList, BreakdownRow } from '@pocroianu/ui';
 import type { Translations, Language } from '../i18n/translations';
 import type { BonusBreakdown } from '../types';
 import { MAX_SALARY } from '../lib/tax';
 
 interface Props {
+  locale: string;
   t: Translations[Language];
   netSalary: number;
   isYearly: boolean;
@@ -15,6 +16,7 @@ interface Props {
   money: (n: number) => string;
 }
 export default function BonusCalculator({
+  locale,
   t,
   netSalary,
   isYearly,
@@ -26,65 +28,53 @@ export default function BonusCalculator({
   money,
 }: Props) {
   return (
-    <div className="bonus">
-      <button
-        className="disclosure"
-        aria-expanded={open}
-        data-testid="toggle-bonus-calculator"
-        onClick={() => setShowBonusCalculator(!open)}
-      >
-        <Gift />
-        {t.bonusCalculator}
-        <ChevronDown />
-      </button>
+    <div className="stack">
+      <div data-testid="toggle-bonus-calculator">
+        <Switch label={t.bonusCalculator} checked={open} onCheckedChange={setShowBonusCalculator} />
+      </div>
       {open && (
         <>
-          <label>
-            {t.bonusAmount}
-            <input
-              type="number"
-              min="0"
+          <div data-testid="bonus-amount-input">
+            <NumberSliderInput
+              key={locale}
+              label={t.bonusAmount}
+              locale={locale}
+              min={0}
               max={MAX_SALARY}
-              value={bonusAmount || ''}
-              placeholder="0"
-              data-testid="bonus-amount-input"
-              onChange={(e) => setBonusAmount(Math.min(MAX_SALARY, Math.max(0, +e.target.value)))}
+              step={0.01}
+              presets={[500, 1000, 2500, 5000]}
+              value={bonusAmount}
+              onChange={setBonusAmount}
             />
-          </label>
+          </div>
           <p>{t.bonusTaxNote}</p>
           {bonusAmount > 0 && (
-            <>
-              <div className="row">
-                {t.grossBonus}
-                <b>{money(bonusAmount)}</b>
-              </div>
-              <div className="row">
-                CAS · 25%<b>−{money(bonus.socialInsurance)}</b>
-              </div>
-              <div className="row">
-                CASS · 10%<b>−{money(bonus.healthInsurance)}</b>
-              </div>
-              <div className="row">
-                {t.bonusIncomeTax}
-                <b>−{money(bonus.incomeTax)}</b>
-              </div>
-              <div className="row subtotal">
-                {t.netBonus}
-                <b data-testid="net-bonus-result">{money(bonus.netBonus)}</b>
-              </div>
+            <BreakdownList>
+              <BreakdownRow label={t.grossBonus} value={money(bonusAmount)} />
+              <BreakdownRow label="CAS (25%)" value={'−' + money(bonus.socialInsurance)} />
+              <BreakdownRow label="CASS (10%)" value={'−' + money(bonus.healthInsurance)} />
+              <BreakdownRow label={t.bonusIncomeTax} value={'−' + money(bonus.incomeTax)} />
+              <BreakdownRow
+                emphasis="subtotal"
+                label={t.netBonus}
+                value={<span data-testid="net-bonus-result">{money(bonus.netBonus)}</span>}
+              />
               {!isYearly && (
-                <div className="row">
-                  {t.monthlyWithBonus}
-                  <b data-testid="total-with-bonus">{money(netSalary + bonus.netBonus)}</b>
-                </div>
+                <BreakdownRow
+                  label={t.monthlyWithBonus}
+                  value={<span data-testid="total-with-bonus">{money(netSalary + bonus.netBonus)}</span>}
+                />
               )}
-              <div className="row">
-                {t.annualWithBonus}
-                <b data-testid={isYearly ? 'total-with-bonus' : undefined}>
-                  {money(netSalary * (isYearly ? 1 : 12) + bonus.netBonus)}
-                </b>
-              </div>
-            </>
+              <BreakdownRow
+                emphasis="total"
+                label={t.annualWithBonus}
+                value={
+                  <span data-testid={isYearly ? 'total-with-bonus' : undefined}>
+                    {money(netSalary * (isYearly ? 1 : 12) + bonus.netBonus)}
+                  </span>
+                }
+              />
+            </BreakdownList>
           )}
         </>
       )}

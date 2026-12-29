@@ -1,3 +1,4 @@
+import { BreakdownList, BreakdownRow } from '@pocroianu/ui';
 import { Building2, ChevronDown } from 'lucide-react';
 import type { Translations, Language } from '../i18n/translations';
 
@@ -29,35 +30,26 @@ export default function EmployerCostPanel({
         {t.employerContributions}
         <ChevronDown />
       </summary>
-      <div className="row">
-        {t.gross}
-        <b>{money(base)}</b>
-      </div>
-      <div className="row">
-        <span>
-          {t.employerCAM}
-          <small>{t.employerCAMRate}</small>
-        </span>
-        <b>+{money(employerCAM)}</b>
-      </div>
-      <div className="row subtotal">
-        {t.totalCostToEmployer}
-        <b data-testid="total-employer-cost">{money(totalCostToEmployer)}</b>
-      </div>
-      {tickets > 0 && (
-        <div className="row">
-          {t.mealTicketsLabel}
-          <b>+{money(tickets)}</b>
-        </div>
-      )}
-      <div className="row">
-        {t.employerPays}
-        <b data-testid="employer-pays">{money(totalCostToEmployer + tickets)}</b>
-      </div>
-      <div className="row">
-        {t.employeeReceives}
-        <b data-testid="employee-receives">{money(netSalary)}</b>
-      </div>
+
+      <BreakdownList>
+        <BreakdownRow label={t.gross} value={money(base)} />
+        <BreakdownRow label={t.employerCAM} note={t.employerCAMRate} value={'+' + money(employerCAM)} />
+        <BreakdownRow
+          emphasis="subtotal"
+          label={t.totalCostToEmployer}
+          value={<span data-testid="total-employer-cost">{money(totalCostToEmployer)}</span>}
+        />
+        {tickets > 0 && <BreakdownRow label={t.mealTicketsLabel} value={'+' + money(tickets)} />}
+        <BreakdownRow
+          label={t.employerPays}
+          value={<span data-testid="employer-pays">{money(totalCostToEmployer + tickets)}</span>}
+        />
+        <BreakdownRow
+          emphasis="total"
+          label={t.employeeReceives}
+          value={<span data-testid="employee-receives">{money(netSalary)}</span>}
+        />
+      </BreakdownList>
       <div className="track">
         <div style={{ width: ratio + '%' }} />
       </div>
