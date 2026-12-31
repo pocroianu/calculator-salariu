@@ -1,12 +1,21 @@
 import type { BonusBreakdown, EmployerCostBreakdown } from '../types';
 import type { SalaryRules } from './rates';
 
+export interface SalarySituation {
+  mealTickets: number;
+  dependents: number;
+  minimumWageContract: boolean;
+  under26: boolean;
+  schoolChildren: number;
+}
+
 export interface SalaryBreakdown {
   healthInsurance: number;
   socialInsurance: number;
   incomeTax: number;
   mealTickets: number;
   personalDeduction: number;
+  supplementaryDeduction: number;
   taxFreeAmount: number;
   effectiveGross: number;
   netSalary: number;
@@ -21,6 +30,12 @@ export const ROMANIAN_AVG_TAX_RATE_STANDARD = 35.5;
 export const ROMANIAN_AVG_TAX_RATE_IT = ROMANIAN_AVG_TAX_RATE_STANDARD;
 
 export const EMPLOYER_CAM_RATE = 0.0225;
+
+// Gross income up to this much above the minimum wage qualifies: Codul fiscal, art. 77 alin. (3).
+export const DEDUCTION_INCOME_MARGIN = 2000;
+// Codul fiscal, art. 77 alin. (10), in force since 2023-01-01: https://legislatie.just.ro/Public/DetaliiDocument/314311
+export const UNDER_26_DEDUCTION_RATE = 0.15;
+export const SCHOOL_CHILD_DEDUCTION = 100;
 
 export const maxMealTickets = (rules: SalaryRules): number => rules.mealTicketDailyLimit * DEFAULT_WORKING_DAYS;
 
@@ -76,7 +91,7 @@ export const calculateTaxFreeAmount = (gross: number, minimumWageContract: boole
 // lit. h) and the D112 instructions, rows 1 and 4.1, OPANAF 605/2026.
 // https://static.anaf.ro/static/10/Anaf/formulare/D112_OPANAF_605_2026.pdf
 export const calculatePersonalDeduction = (grossIncome: number, dependents: number, minimumWage: number): number => {
-  if (grossIncome > minimumWage + 2000) {
+  if (grossIncome > minimumWage + DEDUCTION_INCOME_MARGIN) {
     return 0;
   }
 
@@ -101,6 +116,16 @@ export const calculatePersonalDeduction = (grossIncome: number, dependents: numb
 
   return (percentage / 100) * minimumWage;
 };
+
+// Only the deduction for employees under 26 has an income limit.
+export const calculateSupplementaryDeduction = (
+  grossIncome: number,
+  under26: boolean,
+  schoolChildren: number,
+  minimumWage: number
+): number =>
+  (under26 && grossIncome <= minimumWage + DEDUCTION_INCOME_MARGIN ? UNDER_26_DEDUCTION_RATE * minimumWage : 0) +
+  schoolChildren * SCHOOL_CHILD_DEDUCTION;
 
 export const calculateBonusBreakdown = (grossBonus: number): BonusBreakdown => {
   if (grossBonus <= 0) {
@@ -132,9 +157,7 @@ export const calculateBonusBreakdown = (grossBonus: number): BonusBreakdown => {
 
 export const calculateSalaryBreakdown = (
   gross: number,
-  mealTickets: number,
-  numDependents: number,
-  minimumWageContract: boolean,
+  { mealTickets, dependents, minimumWageContract, under26, schoolChildren }: SalarySituation,
   rules: SalaryRules
 ): SalaryBreakdown => {
   const effectiveMealTickets = Math.min(mealTickets, maxMealTickets(rules));
@@ -144,10 +167,12 @@ export const calculateSalaryBreakdown = (
 
   const healthInsurance = cassAndTaxBase * 0.1;
   const socialInsurance = casBase * 0.25;
-  const personalDeduction = calculatePersonalDeduction(gross + effectiveMealTickets, numDependents, rules.minimumWage);
+  const grossIncome = gross + effectiveMealTickets;
+  const personalDeduction = calculatePersonalDeduction(grossIncome, dependents, rules.minimumWage);
+  const supplementaryDeduction = calculateSupplementaryDeduction(grossIncome, under26, schoolChildren, rules.minimumWage);
 
   const taxableIncomeBeforeDeduction = cassAndTaxBase - healthInsurance - socialInsurance;
-  const taxableIncomeAfterDeduction = Math.max(0, taxableIncomeBeforeDeduction - personalDeduction);
+  const taxableIncomeAfterDeduction = Math.max(0, taxableIncomeBeforeDeduction - personalDeduction - supplementaryDeduction);
 
   const incomeTaxRate = 0.1;
   const incomeTax = taxableIncomeAfterDeduction * incomeTaxRate;
@@ -159,6 +184,7 @@ export const calculateSalaryBreakdown = (
     incomeTax,
     mealTickets: effectiveMealTickets,
     personalDeduction,
+    supplementaryDeduction,
     taxFreeAmount,
     effectiveGross: gross,
     netSalary: net,

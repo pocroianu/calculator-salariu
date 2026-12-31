@@ -39,7 +39,7 @@ import BonusCalculator from './components/BonusCalculator';
 import EmployerCostPanel from './components/EmployerCostPanel';
 import TaxRateGauge from './components/TaxRateGauge';
 import { createTranslations, type Language } from './i18n/translations';
-import { romanianDate, rulesAt } from './lib/rates';
+import { romanianDate, RULES_START, rulesAt, type SalaryRules } from './lib/rates';
 import {
   DEFAULT_SALARY,
   MAX_DEPENDENTS,
@@ -60,6 +60,8 @@ function App() {
   const [mealTicketValue, setMealTicketValue] = useState<number>(0);
   const [dependents, setDependents] = useState<number>(0);
   const [minimumWageContract, setMinimumWageContract] = useState(false);
+  const [under26, setUnder26] = useState(false);
+  const [schoolChildren, setSchoolChildren] = useState(0);
   const [isYearly, setIsYearly] = useState(false);
   const [taxRegime, setTaxRegime] = useState<TaxRegime>('standard');
   const [copied, setCopied] = useState(false);
@@ -101,21 +103,32 @@ function App() {
     const whole = Math.abs(value - Math.round(value)) < 1e-8;
     return (whole ? format(value) : amounts.format(value)) + ' ' + unit;
   };
-  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, minimumWageContract, rules, preferredGross) : amount;
+  const situation = { mealTickets: mealTicketValue, dependents, minimumWageContract, under26, schoolChildren };
+  const grossUnder = (rules: SalaryRules) =>
+    reverse ? grossForNet(amount, situation, rules, preferredGross) : amount;
+  const gross = grossUnder(rules);
   const invalid = !validRate || !gross || gross < 0 || gross > MAX_SALARY + 1e-8;
   const grossSalary = invalid ? 0 : gross;
   const monthly = calculateSalaryBreakdown(
     grossSalary,
-    invalid ? 0 : mealTicketValue,
-    dependents,
-    minimumWageContract,
+    invalid ? { ...situation, mealTickets: 0 } : situation,
     rules,
   );
+  // Rates change on the first of a month, so one date covers the whole month.
+  const savedMonth = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+  const savedRules = rulesAt(savedMonth + '-01');
+  const savedGross = invalid ? null : grossUnder(savedRules);
+  const saved =
+    savedRules.date >= RULES_START && savedGross ? calculateSalaryBreakdown(savedGross, situation, savedRules) : null;
+  const outdatedText = (rules: SalaryRules) =>
+    rules.outdated.map(({ rule, since }) => t.outdatedRules[rule] + ' ' + formatDate(since) + '. ').join('') +
+    t.outdatedNote;
   const netSalary = monthly.netSalary * period;
   const social = monthly.socialInsurance * period;
   const health = monthly.healthInsurance * period;
   const tax = monthly.incomeTax * period;
   const deduction = monthly.personalDeduction * period;
+  const extraDeduction = monthly.supplementaryDeduction * period;
   const tickets = monthly.mealTickets * period;
   const taxFree = monthly.taxFreeAmount * period;
   const base = grossSalary * period;
@@ -165,6 +178,7 @@ function App() {
       [grossLabel, money(base)],
       [t.mealTicketsLabel, money(tickets)],
       [t.dependentsLabel, money(deduction)],
+      ...(extraDeduction ? [[t.supplementaryDeduction, money(extraDeduction)]] : []),
       ...items.map((item) => [item.label, money(item.value)]),
       [costLabel, money(totalCostToEmployer)],
       [shareLabel, format(takeHome) + '%'],
@@ -187,29 +201,32 @@ function App() {
     setMealTicketValue(0);
     setDependents(0);
     setMinimumWageContract(false);
+    setUnder26(false);
+    setSchoolChildren(0);
     setIsYearly(false);
     setTaxRegime('standard');
     setBonusAmount(0);
     setShowBonusCalculator(false);
   };
 
-  const handleSaveEntry = useCallback(() => {
-    const calc = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents, minimumWageContract, rules);
+  const handleSaveEntry = () => {
+    if (!saved) return;
+    const now = new Date();
 
     const newEntry: SalaryEntry = {
-      id: `${selectedYear}-${selectedMonth}-${Date.now()}`,
+      id: `${selectedYear}-${selectedMonth}-${now.getTime()}`,
       month: selectedMonth,
       year: selectedYear,
-      grossSalary,
-      mealTickets: calc.mealTickets,
+      grossSalary: saved.effectiveGross,
+      mealTickets: saved.mealTickets,
       dependents,
       taxRegime,
-      netSalary: calc.netSalary,
-      healthInsurance: calc.healthInsurance,
-      socialInsurance: calc.socialInsurance,
-      incomeTax: calc.incomeTax,
-      personalDeduction: calc.personalDeduction,
-      createdAt: new Date().toISOString(),
+      netSalary: saved.netSalary,
+      healthInsurance: saved.healthInsurance,
+      socialInsurance: saved.socialInsurance,
+      incomeTax: saved.incomeTax,
+      personalDeduction: saved.personalDeduction + saved.supplementaryDeduction,
+      createdAt: now.toISOString(),
     };
 
     const filteredHistory = salaryHistory.filter(
@@ -225,7 +242,7 @@ function App() {
     saveSalaryHistory(updatedHistory);
     setEntrySaved(true);
     setTimeout(() => setEntrySaved(false), 2000);
-  }, [dependents, grossSalary, mealTicketValue, minimumWageContract, rules, salaryHistory, selectedMonth, selectedYear, taxRegime]);
+  };
 
   const handleDeleteEntry = useCallback(
     (id: string) => {
@@ -387,8 +404,7 @@ function App() {
           </div>
           {rules.outdated.length > 0 && (
             <p className="error" role="note" data-testid="outdated-rules">
-              {rules.outdated.map(({ rule, since }) => t.outdatedRules[rule] + ' ' + formatDate(since) + '. ').join('')}
-              {t.outdatedNote}
+              {outdatedText(rules)}
             </p>
           )}
           <ResultPanel
@@ -578,6 +594,24 @@ function App() {
                       <small>{t.minimumWageHint}</small>
                     </div>
                   )}
+                  <div>
+                    <Switch label={t.under26} checked={under26} onCheckedChange={setUnder26} />
+                    <small>{t.under26Hint}</small>
+                  </div>
+                  <div className="between">
+                    <div className="ticket-label">
+                      <label htmlFor="school-children">{t.schoolChildren}</label>
+                      <small>{t.schoolChildrenHint}</small>
+                    </div>
+                    <StepperField
+                      id="school-children"
+                      max={MAX_DEPENDENTS}
+                      value={schoolChildren}
+                      onChange={setSchoolChildren}
+                      decreaseLabel={ro ? 'Elimină un copil' : 'Remove a child'}
+                      increaseLabel={ro ? 'Adaugă un copil' : 'Add a child'}
+                    />
+                  </div>
                   <Separator />
                   <BonusCalculator
                     locale={locale}
@@ -621,7 +655,9 @@ function App() {
                     options={Array.from(
                       new Set([
                         ...availableYears,
-                        ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i),
+                        ...Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i).filter(
+                          (year) => year >= Number(RULES_START.slice(0, 4)),
+                        ),
                       ]),
                     )
                       .sort()
@@ -630,7 +666,7 @@ function App() {
                   <Button
                     className="primary"
                     data-testid="save-entry-btn"
-                    disabled={invalid || isYearly}
+                    disabled={!saved || isYearly}
                     onClick={handleSaveEntry}
                   >
                     {entrySaved ? t.entrySaved : existingEntry ? t.update : t.saveEntry}
@@ -640,6 +676,25 @@ function App() {
                   <p>{ro ? 'Alege Lunar pentru a salva.' : 'Select Monthly to save.'}</p>
                 ) : (
                   existingEntry && <p>{t.entryExists}</p>
+                )}
+                {!isYearly && !invalid && (
+                  <div data-testid="month-rules">
+                    {saved ? (
+                      (saved.netSalary !== monthly.netSalary || saved.effectiveGross !== grossSalary) && (
+                        <p>
+                          {t.monthRules} {grossLabel.toLowerCase()} {money(saved.effectiveGross)},{' '}
+                          {netLabel.toLowerCase()} {money(saved.netSalary)}.
+                        </p>
+                      )
+                    ) : (
+                      <p className="error">
+                        {savedRules.date < RULES_START ? t.monthUnsupported : t.monthUnreachable}
+                      </p>
+                    )}
+                    {saved && savedRules.outdated.length > 0 && !rules.date.startsWith(savedMonth) && (
+                      <p className="error">{outdatedText(savedRules)}</p>
+                    )}
+                  </div>
                 )}
               </Card>
             </div>
@@ -691,9 +746,15 @@ function App() {
                             value={<span data-testid="personal-deduction-card">{money(deduction)}</span>}
                           />
                         )}
+                        {extraDeduction > 0 && (
+                          <BreakdownRow
+                            label={t.supplementaryDeduction}
+                            value={<span data-testid="extra-deduction">{money(extraDeduction)}</span>}
+                          />
+                        )}
                         <BreakdownRow
                           label={items[3].label}
-                          note={money(Math.max(0, compensation - taxFree - health - social - deduction)) + ' × 10%'}
+                          note={money(Math.max(0, compensation - taxFree - health - social - deduction - extraDeduction)) + ' × 10%'}
                           value={<span data-testid="income-tax-card">{money(tax)}</span>}
                         />
                         <BreakdownRow

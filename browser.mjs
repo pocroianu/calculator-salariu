@@ -138,4 +138,37 @@ for (const name of (process.env.BROWSERS || 'chrome').split(',')) {
       await browser.close();
     }
   });
+  test(name + ' saves a month with its own rules and applies extra deductions', async () => {
+    const browser = await (name === 'chrome' ? chromium.launch({ channel: 'chrome' }) : { firefox, webkit }[name].launch());
+    try {
+      const page = await open(browser, { reducedMotion: 'reduce', viewport: { width: 390, height: 800 } });
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('salary_history')));
+      const month = page.locator('select').nth(0);
+      const year = page.locator('select').nth(1);
+      const save = page.getByTestId('save-entry-btn');
+      const note = page.getByTestId('month-rules');
+      await page.locator('#salary').fill('4325');
+      await page.locator('#tickets').fill('990');
+      assert.equal(await note.innerText(), '');
+      await month.selectOption('4');
+      await year.selectOption('2026');
+      assert.match(await note.innerText(), /3\.360,3[78]/);
+      await save.click();
+      const [entry] = await saved();
+      assert.ok(Math.abs(entry.netSalary - 3360.375) < 0.001, 'Net ' + entry.netSalary);
+      assert.equal(entry.personalDeduction, 283.5);
+      await year.selectOption('2025');
+      await month.selectOption('9');
+      assert.match(await note.innerText(), /30 septembrie 2025/);
+      assert.ok(!(await year.locator('option').allInnerTexts()).includes('2024'));
+      await page.locator('#tickets').fill('0');
+      await page.getByRole('switch').nth(1).click();
+      await page.getByRole('button', { name: 'Adaugă un copil' }).click();
+      assert.equal((await page.getByTestId('extra-deduction').innerText()).replace(/[^0-9,]/g, ''), '748,75');
+      assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
 }

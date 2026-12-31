@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { MEAL_TICKET_LIMITS, MINIMUM_WAGES, romanianDate, rulesAt, TAX_FREE_AMOUNTS } from './rates';
+import { MEAL_TICKET_LIMITS, MINIMUM_WAGES, romanianDate, RULES_START, rulesAt, TAX_FREE_AMOUNTS } from './rates';
 
 it.each([
   ['2026-06-30', 4050, 300, 4300],
@@ -38,4 +38,26 @@ it('keeps every table newest first', () => {
 it('changes rules at midnight in Romania', () => {
   expect(romanianDate(new Date('2027-06-30T20:59:59Z'))).toBe('2027-06-30');
   expect(romanianDate(new Date('2027-06-30T21:00:00Z'))).toBe('2027-07-01');
+});
+
+it.each([
+  ['2025-01-01', 4050, 300, 40.04, []],
+  ['2025-03-31', 4050, 300, 40.04, []],
+  ['2025-04-01', 4050, 300, 40.18, []],
+  ['2025-09-30', 4050, 300, 40.18, []],
+  ['2025-10-01', 4050, 300, 40.18, ['mealTickets']],
+  ['2025-11-01', 4050, 300, 45, []],
+  ['2025-12-31', 4050, 300, 45, []],
+  ['2026-09-30', 4325, 200, 45, []],
+  ['2026-10-01', 4325, 200, 45, []],
+])('covers saved months back to %s', (date, wage, amount, ticket, outdated) => {
+  const rules = rulesAt(date);
+  expect(rules).toMatchObject({ minimumWage: wage, taxFreeAmount: amount, mealTicketDailyLimit: ticket });
+  expect(rules.outdated.map(({ rule }) => rule)).toEqual(outdated);
+});
+
+it('has figures for every rule from the first supported month', () => {
+  for (const table of [MINIMUM_WAGES, TAX_FREE_AMOUNTS, MEAL_TICKET_LIMITS]) {
+    expect(table[table.length - 1].effectiveDate <= RULES_START).toBe(true);
+  }
 });

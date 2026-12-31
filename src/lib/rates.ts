@@ -31,14 +31,29 @@ export const TAX_FREE_AMOUNTS = [
   { effectiveDate: '2026-01-01', verifiedThrough: '2026-06-30', value: 300, maxGross: 4300,
     provision: 'OUG nr. 89/2025, art. III',
     source: 'https://static.anaf.ro/static/3/Galati/20260123122801_suma%20neimpozabila%20in%202026.pdf' },
+  { effectiveDate: '2025-01-01', verifiedThrough: '2025-12-31', value: 300, maxGross: 4300,
+    provision: 'OUG nr. 156/2024, art. LXVI',
+    source: 'https://static.anaf.ro/static/10/Anaf/legislatie/OUG_156_2024.pdf' },
 ] satisfies (EnactedRate & { value: number; maxGross: number })[];
 
-// Maximum value of one meal ticket, one per working day.
+// Maximum value of one meal ticket, one per working day. No order for October 2025 was found.
 export const MEAL_TICKET_LIMITS = [
   { effectiveDate: '2026-10-01', verifiedThrough: '2027-03-31', value: 45,
     provision: 'OMF nr. 1254/2026, art. 1-2, M.O. nr. 830/30.09.2026',
     source: 'https://static.anaf.ro/static/10/Anaf/legislatie/OMF_1254_2026.pdf' },
+  { effectiveDate: '2025-11-01', verifiedThrough: '2026-09-30', value: 45,
+    provision: 'Legea nr. 201/2025, art. II, M.O. nr. 1106/28.11.2025',
+    source: 'https://legislatie.just.ro/Public/DetaliiDocumentAfis/304840' },
+  { effectiveDate: '2025-04-01', verifiedThrough: '2025-09-30', value: 40.18,
+    provision: 'Ordinul nr. 484/280/2025, art. 1-2, M.O. nr. 276/28.03.2025',
+    source: 'https://legislatie.just.ro/Public/DetaliiDocumentAfis/295977' },
+  { effectiveDate: '2024-10-01', verifiedThrough: '2025-03-31', value: 40.04,
+    provision: 'Ordinul nr. 4679/2024/2024, art. 1-2, M.O. nr. 956/24.09.2024',
+    source: 'https://legislatie.just.ro/Public/DetaliiDocumentAfis/288823' },
 ] satisfies (EnactedRate & { value: number })[];
+
+// Earlier months followed other rules, such as the income tax exemption for IT employees.
+export const RULES_START = '2025-01-01';
 
 export type RuleName = 'minimumWage' | 'taxFree' | 'mealTickets';
 
@@ -55,7 +70,7 @@ export interface SalaryRules {
 const dateFormatter = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' });
 export const romanianDate = (date: Date): string => dateFormatter.format(date);
 
-// Dates before the first entry use that entry.
+// Dates before the first entry use that entry. Check RULES_START before relying on them.
 const rateAt = <T extends EnactedRate>(rates: readonly T[], date: string): T =>
   rates.find((rate) => rate.effectiveDate <= date) ?? rates[rates.length - 1];
 
