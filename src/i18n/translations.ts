@@ -1,4 +1,5 @@
 import type { SalaryRules } from '../lib/rates';
+import { DEDUCTION_INCOME_MARGIN, SCHOOL_CHILD_DEDUCTION } from '../lib/tax';
 
 const ro = new Intl.NumberFormat('ro-RO');
 const en = new Intl.NumberFormat('en-US');
@@ -31,6 +32,14 @@ export const createTranslations = (rules: SalaryRules) => ({
     minimumWageContract: 'Angajat cu salariul minim, normă întreagă',
     minimumWageHint: `${rules.taxFreeAmount} RON netaxabili pe lună, pentru brut între ${ro.format(rules.minimumWage)} și ${ro.format(rules.taxFreeMaxGross)} RON`,
     taxFreeAmount: 'Sumă netaxabilă',
+    under26: 'Vârsta sub 26 de ani',
+    under26Hint: `Deducere de 15% din salariul minim, pentru brut cu tichete de cel mult ${ro.format(rules.minimumWage + DEDUCTION_INCOME_MARGIN)} RON`,
+    schoolChildren: 'Copii sub 18 ani într-o unitate de învățământ',
+    schoolChildrenHint: `Deducere de ${SCHOOL_CHILD_DEDUCTION} RON pe lună pentru fiecare, la un singur părinte. Numără-i și la persoane în întreținere, dacă e cazul.`,
+    supplementaryDeduction: 'Deducere suplimentară',
+    monthRules: 'Se salvează cu regulile din luna aleasă:',
+    monthUnsupported: 'Regulile fiscale sunt disponibile din ianuarie 2025.',
+    monthUnreachable: 'Niciun salariu brut nu dă această sumă netă cu regulile din luna aleasă.',
     rulesInForce: 'Calcule orientative pentru România, cu regulile în vigoare la',
     outdatedRules: {
       minimumWage: 'Salariul minim este verificat oficial până la',
@@ -162,6 +171,14 @@ export const createTranslations = (rules: SalaryRules) => ({
     minimumWageContract: 'Full-time minimum wage employee',
     minimumWageHint: `${rules.taxFreeAmount} RON tax-free per month, for gross pay between ${en.format(rules.minimumWage)} and ${en.format(rules.taxFreeMaxGross)} RON`,
     taxFreeAmount: 'Tax-free amount',
+    under26: 'Under 26 years old',
+    under26Hint: `Deduction of 15% of the minimum wage, for gross pay with tickets up to ${en.format(rules.minimumWage + DEDUCTION_INCOME_MARGIN)} RON`,
+    schoolChildren: 'Children under 18 enrolled in education',
+    schoolChildrenHint: `Deduction of ${SCHOOL_CHILD_DEDUCTION} RON per month for each, for one parent only. Count them as dependents too, if they qualify.`,
+    supplementaryDeduction: 'Extra deduction',
+    monthRules: 'Saved with the rules of the selected month:',
+    monthUnsupported: 'Tax rules are available from January 2025.',
+    monthUnreachable: 'No gross salary gives this net amount under the rules of the selected month.',
     rulesInForce: 'Estimates for Romania, using the rules in force on',
     outdatedRules: {
       minimumWage: 'The minimum wage is officially verified until',

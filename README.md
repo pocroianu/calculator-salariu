@@ -7,7 +7,8 @@ A simple Romanian net salary calculator built with [Pocroianu UI](https://github
 - Monthly and yearly net salary calculation
 - Romanian tax breakdown for CAS, CASS, and income tax
 - Meal tickets, personal deduction, bonus, and employer cost calculators
-- Annual tax summary saved in local storage
+- Extra deductions for employees under 26 and for children in education
+- Annual tax summary saved in local storage, using the rules of each month from January 2025
 - Romanian and English UI
 - Light and dark mode
 
