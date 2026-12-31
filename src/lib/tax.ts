@@ -1,4 +1,5 @@
 import type { BonusBreakdown, EmployerCostBreakdown } from '../types';
+import type { SalaryRules } from './rates';
 
 export interface SalaryBreakdown {
   healthInsurance: number;
@@ -13,14 +14,7 @@ export interface SalaryBreakdown {
 
 export const MAX_SALARY = 1000000;
 export const DEFAULT_SALARY = 5800;
-// Rules for January-June 2027. The minimum wage, exemption and ticket limit also match late 2026.
-export const MEAL_TICKET_DAILY_LIMIT = 45;
 export const DEFAULT_WORKING_DAYS = 22;
-export const MAX_MEAL_TICKET_VALUE = MEAL_TICKET_DAILY_LIMIT * DEFAULT_WORKING_DAYS;
-export const MINIMUM_WAGE = 4325;
-// Full-time employees whose base salary is the minimum wage, up to this total gross (OUG 54/2026).
-export const TAX_FREE_AMOUNT = 200;
-export const TAX_FREE_MAX_GROSS = 4600;
 export const MAX_DEPENDENTS = 10;
 
 export const ROMANIAN_AVG_TAX_RATE_STANDARD = 35.5;
@@ -28,6 +22,9 @@ export const ROMANIAN_AVG_TAX_RATE_IT = ROMANIAN_AVG_TAX_RATE_STANDARD;
 
 export const EMPLOYER_CAM_RATE = 0.0225;
 
+export const maxMealTickets = (rules: SalaryRules): number => rules.mealTicketDailyLimit * DEFAULT_WORKING_DAYS;
+
+// Codul fiscal, art. 77 alin. (4): https://legislatie.just.ro/Public/DetaliiDocument/314311
 export const PERSONAL_DEDUCTION_TABLE: { maxOffset: number; percentages: number[] }[] = [
   { maxOffset: 0, percentages: [20, 25, 30, 35, 45] },
   { maxOffset: 50, percentages: [19.5, 24.5, 29.5, 34.5, 44.5] },
@@ -72,19 +69,22 @@ export const PERSONAL_DEDUCTION_TABLE: { maxOffset: number; percentages: number[
   { maxOffset: 2000, percentages: [0, 5, 10, 15, 25] },
 ];
 
-export const calculateTaxFreeAmount = (gross: number, minimumWageContract: boolean): number =>
-  minimumWageContract && gross >= MINIMUM_WAGE && gross <= TAX_FREE_MAX_GROSS ? TAX_FREE_AMOUNT : 0;
+export const calculateTaxFreeAmount = (gross: number, minimumWageContract: boolean, rules: SalaryRules): number =>
+  minimumWageContract && gross >= rules.minimumWage && gross <= rules.taxFreeMaxGross ? rules.taxFreeAmount : 0;
 
-export const calculatePersonalDeduction = (grossSalary: number, dependents: number): number => {
-  if (grossSalary > MINIMUM_WAGE + 2000) {
+// grossIncome is the month's total gross income, which includes meal tickets: Codul fiscal art. 76 alin. (3)
+// lit. h) and the D112 instructions, rows 1 and 4.1, OPANAF 605/2026.
+// https://static.anaf.ro/static/10/Anaf/formulare/D112_OPANAF_605_2026.pdf
+export const calculatePersonalDeduction = (grossIncome: number, dependents: number, minimumWage: number): number => {
+  if (grossIncome > minimumWage + 2000) {
     return 0;
   }
 
-  const offset = grossSalary - MINIMUM_WAGE;
+  const offset = grossIncome - minimumWage;
 
   if (offset < 0) {
     const dependentColumn = Math.min(dependents, 4);
-    return (PERSONAL_DEDUCTION_TABLE[0].percentages[dependentColumn] / 100) * MINIMUM_WAGE;
+    return (PERSONAL_DEDUCTION_TABLE[0].percentages[dependentColumn] / 100) * minimumWage;
   }
 
   let bracketIndex = 0;
@@ -99,7 +99,7 @@ export const calculatePersonalDeduction = (grossSalary: number, dependents: numb
   const dependentColumn = Math.min(dependents, 4);
   const percentage = PERSONAL_DEDUCTION_TABLE[bracketIndex].percentages[dependentColumn];
 
-  return (percentage / 100) * MINIMUM_WAGE;
+  return (percentage / 100) * minimumWage;
 };
 
 export const calculateBonusBreakdown = (grossBonus: number): BonusBreakdown => {
@@ -134,16 +134,17 @@ export const calculateSalaryBreakdown = (
   gross: number,
   mealTickets: number,
   numDependents: number,
-  minimumWageContract = false
+  minimumWageContract: boolean,
+  rules: SalaryRules
 ): SalaryBreakdown => {
-  const effectiveMealTickets = Math.min(mealTickets, MAX_MEAL_TICKET_VALUE);
-  const taxFreeAmount = calculateTaxFreeAmount(gross, minimumWageContract);
+  const effectiveMealTickets = Math.min(mealTickets, maxMealTickets(rules));
+  const taxFreeAmount = calculateTaxFreeAmount(gross, minimumWageContract, rules);
   const casBase = gross - taxFreeAmount;
   const cassAndTaxBase = casBase + effectiveMealTickets;
 
   const healthInsurance = cassAndTaxBase * 0.1;
   const socialInsurance = casBase * 0.25;
-  const personalDeduction = calculatePersonalDeduction(gross, numDependents);
+  const personalDeduction = calculatePersonalDeduction(gross + effectiveMealTickets, numDependents, rules.minimumWage);
 
   const taxableIncomeBeforeDeduction = cassAndTaxBase - healthInsurance - socialInsurance;
   const taxableIncomeAfterDeduction = Math.max(0, taxableIncomeBeforeDeduction - personalDeduction);
