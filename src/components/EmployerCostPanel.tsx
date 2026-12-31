@@ -22,7 +22,7 @@ export default function EmployerCostPanel({
   money,
   format,
 }: Props) {
-  const ratio = (100 * netSalary) / (totalCostToEmployer + tickets);
+  const ratio = (100 * netSalary) / totalCostToEmployer;
   return (
     <details>
       <summary className="disclosure" data-testid="toggle-employer-cost">
@@ -34,15 +34,11 @@ export default function EmployerCostPanel({
       <BreakdownList>
         <BreakdownRow label={t.gross} value={money(base)} />
         <BreakdownRow label={t.employerCAM} note={t.employerCAMRate} value={'+' + money(employerCAM)} />
+        {tickets > 0 && <BreakdownRow label={t.mealTicketsLabel} value={'+' + money(tickets)} />}
         <BreakdownRow
           emphasis="subtotal"
           label={t.totalCostToEmployer}
           value={<span data-testid="total-employer-cost">{money(totalCostToEmployer)}</span>}
-        />
-        {tickets > 0 && <BreakdownRow label={t.mealTicketsLabel} value={'+' + money(tickets)} />}
-        <BreakdownRow
-          label={t.employerPays}
-          value={<span data-testid="employer-pays">{money(totalCostToEmployer + tickets)}</span>}
         />
         <BreakdownRow
           emphasis="total"

@@ -13,11 +13,26 @@ const getLocalStorage = (): Storage | undefined => {
   return window.localStorage;
 };
 
+const isSalaryEntry = (value: unknown): value is SalaryEntry => {
+  if (typeof value !== 'object' || value === null) return false;
+  const entry = value as Record<string, unknown>;
+  const amounts = ['grossSalary', 'mealTickets', 'netSalary', 'healthInsurance', 'socialInsurance', 'incomeTax'];
+  return (
+    typeof entry.id === 'string' &&
+    Number.isInteger(entry.year) &&
+    Number.isInteger(entry.month) &&
+    (entry.month as number) >= 0 &&
+    (entry.month as number) <= 11 &&
+    amounts.every((key) => Number.isFinite(entry[key]))
+  );
+};
+
 export const loadSalaryHistory = (): SalaryEntry[] => {
   try {
     const storage = getLocalStorage();
     const data = storage?.getItem(STORAGE_KEY);
-    return data ? JSON.parse(data) : [];
+    const entries: unknown = data ? JSON.parse(data) : [];
+    return Array.isArray(entries) ? entries.filter(isSalaryEntry) : [];
   } catch {
     return [];
   }
