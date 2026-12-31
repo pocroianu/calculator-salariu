@@ -1,4 +1,4 @@
-// Tax regime type - IT is kept as a sector label, but 2025 salary income uses standard income tax.
+// Tax regime type - IT is kept as a sector label, but salary income has used standard income tax since 2025.
 export type TaxRegime = 'standard' | 'it_sector';
 
 // Salary entry type for annual summary storage
@@ -44,5 +44,5 @@ export interface EmployerCostBreakdown {
   grossSalary: number;
   employerCAM: number; // Contribuția asiguratorie pentru muncă (2.25%)
   totalEmployerContributions: number;
-  totalCostToEmployer: number; // Gross salary + all employer contributions
+  totalCostToEmployer: number; // Gross salary + meal tickets + all employer contributions
 }

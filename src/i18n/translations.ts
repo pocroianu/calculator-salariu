@@ -1,6 +1,9 @@
-const DEFAULT_MEAL_TICKET_DAILY_LIMIT = 40.24;
+import { MEAL_TICKET_DAILY_LIMIT, MINIMUM_WAGE, TAX_FREE_AMOUNT, TAX_FREE_MAX_GROSS } from '../lib/tax';
 
-export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DAILY_LIMIT) => ({
+const ro = new Intl.NumberFormat('ro-RO');
+const en = new Intl.NumberFormat('en-US');
+
+export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMIT) => ({
   ro: {
     title: 'Calculator Salariu Net',
     grossSalary: 'Salariu Brut (RON)',
@@ -14,7 +17,7 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     healthInsurance: 'Contribuția la sănătate (10%)',
     socialInsurance: 'Contribuția la asigurări sociale (25%)',
     incomeTax: 'Impozit pe venit (10% după contribuții și deducere)',
-    incomeTaxIT: 'Impozit pe venit (10% - IT, 2025)',
+    incomeTaxIT: 'Impozit pe venit (10% - IT)',
     netSalary: 'Salariu Net',
     finalNetSalary: 'Salariu Net Final',
     chartTitle: 'Distribuția Salariului',
@@ -24,18 +27,21 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     reset: 'Resetează',
     copy: 'Copiază rezultatele',
     copied: 'Copiat!',
-    invalidInput: 'Vă rugăm introduceți o valoare între 1 și 1,000,000 RON',
+    invalidInput: 'Introduceți o valoare pozitivă de cel mult',
+    minimumWageContract: 'Angajat cu salariul minim, normă întreagă',
+    minimumWageHint: `${TAX_FREE_AMOUNT} RON netaxabili pe lună, pentru brut între ${ro.format(MINIMUM_WAGE)} și ${ro.format(TAX_FREE_MAX_GROSS)} RON`,
+    taxFreeAmount: 'Sumă netaxabilă',
     noDeduction: 'Nu se aplică (salariu > salariul minim + 2.000 RON)',
     taxRegime: 'Regim fiscal',
     standardTax: 'Standard',
     itSectorTax: 'Sector IT',
-    itExemptionLabel: 'Regim IT 2025',
+    itExemptionLabel: 'Regim IT',
     itExemptionInfo: 'Scutirea de impozit pe venit pentru IT a fost eliminată din ianuarie 2025; se aplică impozitul standard de 10%.',
     tooltips: {
       health: 'Contribuția obligatorie la sistemul de sănătate',
       social: 'Contribuția la sistemul de asigurări sociale',
       tax: 'Impozitul pe venit calculat după deducerea contribuțiilor și deducerii personale',
-      taxIT: 'Impozitul pe venit standard de 10% se aplică și pentru sectorul IT în 2025',
+      taxIT: 'Impozitul pe venit standard de 10% se aplică și pentru sectorul IT',
       mealTickets: 'Tichetele de masă sunt supuse CASS și impozitului pe venit, dar sunt scutite de CAS',
       personalDeduction: 'Deducere din venitul impozabil bazată pe numărul de persoane în întreținere',
     },
@@ -85,7 +91,7 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     bonusHealthInsurance: 'Contribuția la sănătate (10%)',
     bonusSocialInsurance: 'Contribuția la asigurări sociale (25%)',
     bonusIncomeTax: 'Impozit pe venit (10%)',
-    bonusIncomeTaxIT: 'Impozit pe venit (10% - IT, 2025)',
+    bonusIncomeTaxIT: 'Impozit pe venit (10% - IT)',
     bonusNetAmount: 'Sumă Netă din Bonus',
     showBonusCalculator: 'Afișează Calculator Bonus',
     hideBonusCalculator: 'Ascunde Calculator Bonus',
@@ -121,7 +127,6 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     employerBurden: 'Sarcina Angajatorului',
     netVsEmployerCost: 'Comparație: Salariu Net vs Cost Angajator',
     employeeReceives: 'Angajatul primește',
-    employerPays: 'Angajatorul plătește',
   },
   en: {
     title: 'Net Salary Calculator',
@@ -136,7 +141,7 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     healthInsurance: 'Health Insurance (10%)',
     socialInsurance: 'Social Insurance (25%)',
     incomeTax: 'Income Tax (10% after contributions and deduction)',
-    incomeTaxIT: 'Income Tax (10% - IT, 2025)',
+    incomeTaxIT: 'Income Tax (10% - IT)',
     netSalary: 'Net Salary',
     finalNetSalary: 'Final Net Salary',
     chartTitle: 'Salary Distribution',
@@ -146,18 +151,21 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     reset: 'Reset',
     copy: 'Copy results',
     copied: 'Copied!',
-    invalidInput: 'Please enter a value between 1 and 1,000,000 RON',
+    invalidInput: 'Enter a positive amount of at most',
+    minimumWageContract: 'Full-time minimum wage employee',
+    minimumWageHint: `${TAX_FREE_AMOUNT} RON tax-free per month, for gross pay between ${en.format(MINIMUM_WAGE)} and ${en.format(TAX_FREE_MAX_GROSS)} RON`,
+    taxFreeAmount: 'Tax-free amount',
     noDeduction: 'Not applicable (salary > minimum wage + 2,000 RON)',
     taxRegime: 'Tax regime',
     standardTax: 'Standard',
     itSectorTax: 'IT Sector',
-    itExemptionLabel: 'IT Regime 2025',
+    itExemptionLabel: 'IT Regime',
     itExemptionInfo: 'The IT income-tax exemption was abolished from January 2025; the standard 10% income tax applies.',
     tooltips: {
       health: 'Mandatory contribution to the health system',
       social: 'Contribution to the social security system',
       tax: 'Income tax calculated after deducting contributions and personal deduction',
-      taxIT: 'The standard 10% income tax also applies to IT sector employees in 2025',
+      taxIT: 'The standard 10% income tax also applies to IT sector employees',
       mealTickets: 'Meal tickets are subject to CASS and income tax, but exempt from CAS',
       personalDeduction: 'Deduction from taxable income based on number of dependents',
     },
@@ -207,7 +215,7 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     bonusHealthInsurance: 'Health Insurance (10%)',
     bonusSocialInsurance: 'Social Insurance (25%)',
     bonusIncomeTax: 'Income tax (10%)',
-    bonusIncomeTaxIT: 'Income Tax (10% - IT, 2025)',
+    bonusIncomeTaxIT: 'Income Tax (10% - IT)',
     bonusNetAmount: 'Net Amount from Bonus',
     showBonusCalculator: 'Show Bonus Calculator',
     hideBonusCalculator: 'Hide Bonus Calculator',
@@ -243,7 +251,6 @@ export const createTranslations = (mealTicketDailyLimit = DEFAULT_MEAL_TICKET_DA
     employerBurden: 'Employer Burden',
     netVsEmployerCost: 'Comparison: Net Salary vs Employer Cost',
     employeeReceives: 'Employee receives',
-    employerPays: 'Employer pays',
   },
 } as const);
 

@@ -6,16 +6,21 @@ export interface SalaryBreakdown {
   incomeTax: number;
   mealTickets: number;
   personalDeduction: number;
+  taxFreeAmount: number;
   effectiveGross: number;
   netSalary: number;
 }
 
 export const MAX_SALARY = 1000000;
 export const DEFAULT_SALARY = 5800;
-export const MEAL_TICKET_DAILY_LIMIT = 40.24;
+// Rules for January-June 2027. The minimum wage, exemption and ticket limit also match late 2026.
+export const MEAL_TICKET_DAILY_LIMIT = 45;
 export const DEFAULT_WORKING_DAYS = 22;
 export const MAX_MEAL_TICKET_VALUE = MEAL_TICKET_DAILY_LIMIT * DEFAULT_WORKING_DAYS;
-export const MINIMUM_WAGE = 4050;
+export const MINIMUM_WAGE = 4325;
+// Full-time employees whose base salary is the minimum wage, up to this total gross (OUG 54/2026).
+export const TAX_FREE_AMOUNT = 200;
+export const TAX_FREE_MAX_GROSS = 4600;
 export const MAX_DEPENDENTS = 10;
 
 export const ROMANIAN_AVG_TAX_RATE_STANDARD = 35.5;
@@ -66,6 +71,9 @@ export const PERSONAL_DEDUCTION_TABLE: { maxOffset: number; percentages: number[
   { maxOffset: 1950, percentages: [0.5, 5.5, 10.5, 15.5, 25.5] },
   { maxOffset: 2000, percentages: [0, 5, 10, 15, 25] },
 ];
+
+export const calculateTaxFreeAmount = (gross: number, minimumWageContract: boolean): number =>
+  minimumWageContract && gross >= MINIMUM_WAGE && gross <= TAX_FREE_MAX_GROSS ? TAX_FREE_AMOUNT : 0;
 
 export const calculatePersonalDeduction = (grossSalary: number, dependents: number): number => {
   if (grossSalary > MINIMUM_WAGE + 2000) {
@@ -125,13 +133,16 @@ export const calculateBonusBreakdown = (grossBonus: number): BonusBreakdown => {
 export const calculateSalaryBreakdown = (
   gross: number,
   mealTickets: number,
-  numDependents: number
+  numDependents: number,
+  minimumWageContract = false
 ): SalaryBreakdown => {
   const effectiveMealTickets = Math.min(mealTickets, MAX_MEAL_TICKET_VALUE);
-  const cassAndTaxBase = gross + effectiveMealTickets;
+  const taxFreeAmount = calculateTaxFreeAmount(gross, minimumWageContract);
+  const casBase = gross - taxFreeAmount;
+  const cassAndTaxBase = casBase + effectiveMealTickets;
 
   const healthInsurance = cassAndTaxBase * 0.1;
-  const socialInsurance = gross * 0.25;
+  const socialInsurance = casBase * 0.25;
   const personalDeduction = calculatePersonalDeduction(gross, numDependents);
 
   const taxableIncomeBeforeDeduction = cassAndTaxBase - healthInsurance - socialInsurance;
@@ -139,7 +150,7 @@ export const calculateSalaryBreakdown = (
 
   const incomeTaxRate = 0.1;
   const incomeTax = taxableIncomeAfterDeduction * incomeTaxRate;
-  const net = cassAndTaxBase - healthInsurance - socialInsurance - incomeTax;
+  const net = gross + effectiveMealTickets - healthInsurance - socialInsurance - incomeTax;
 
   return {
     healthInsurance,
@@ -147,15 +158,20 @@ export const calculateSalaryBreakdown = (
     incomeTax,
     mealTickets: effectiveMealTickets,
     personalDeduction,
+    taxFreeAmount,
     effectiveGross: gross,
     netSalary: net,
   };
 };
 
-export const calculateEmployerCostBreakdown = (grossSalary: number): EmployerCostBreakdown => {
-  const employerCAM = grossSalary * EMPLOYER_CAM_RATE;
+export const calculateEmployerCostBreakdown = (
+  grossSalary: number,
+  mealTickets = 0,
+  taxFreeAmount = 0
+): EmployerCostBreakdown => {
+  const employerCAM = (grossSalary - taxFreeAmount) * EMPLOYER_CAM_RATE;
   const totalEmployerContributions = employerCAM;
-  const totalCostToEmployer = grossSalary + totalEmployerContributions;
+  const totalCostToEmployer = grossSalary + mealTickets + totalEmployerContributions;
 
   return {
     grossSalary,

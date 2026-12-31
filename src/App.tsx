@@ -29,6 +29,7 @@ import {
   Separator,
   SelectField,
   StepperField,
+  Switch,
   TextField,
 } from '@pocroianu/ui/preact';
 import mark from './mark.svg';
@@ -43,6 +44,7 @@ import {
   MAX_DEPENDENTS,
   MAX_MEAL_TICKET_VALUE,
   MAX_SALARY,
+  MINIMUM_WAGE,
   ROMANIAN_AVG_TAX_RATE_IT,
   ROMANIAN_AVG_TAX_RATE_STANDARD,
   calculateBonusBreakdown,
@@ -57,6 +59,7 @@ function App() {
   const { theme, setTheme } = useTheme();
   const [mealTicketValue, setMealTicketValue] = useState<number>(0);
   const [dependents, setDependents] = useState<number>(0);
+  const [minimumWageContract, setMinimumWageContract] = useState(false);
   const [isYearly, setIsYearly] = useState(false);
   const [taxRegime, setTaxRegime] = useState<TaxRegime>('standard');
   const [copied, setCopied] = useState(false);
@@ -94,19 +97,25 @@ function App() {
     const whole = Math.abs(value - Math.round(value)) < 1e-8;
     return (whole ? format(value) : amounts.format(value)) + ' ' + unit;
   };
-  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, preferredGross) : amount;
-  const invalid = !validRate || !gross || gross < 0 || gross * period > MAX_SALARY + 1e-8;
+  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, preferredGross, minimumWageContract) : amount;
+  const invalid = !validRate || !gross || gross < 0 || gross > MAX_SALARY + 1e-8;
   const grossSalary = invalid ? 0 : gross;
-  const monthly = calculateSalaryBreakdown(grossSalary, invalid ? 0 : mealTicketValue, dependents);
+  const monthly = calculateSalaryBreakdown(
+    grossSalary,
+    invalid ? 0 : mealTicketValue,
+    dependents,
+    minimumWageContract,
+  );
   const netSalary = monthly.netSalary * period;
   const social = monthly.socialInsurance * period;
   const health = monthly.healthInsurance * period;
   const tax = monthly.incomeTax * period;
   const deduction = monthly.personalDeduction * period;
   const tickets = monthly.mealTickets * period;
+  const taxFree = monthly.taxFreeAmount * period;
   const base = grossSalary * period;
   const compensation = base + tickets;
-  const { employerCAM, totalCostToEmployer } = calculateEmployerCostBreakdown(base);
+  const { employerCAM, totalCostToEmployer } = calculateEmployerCostBreakdown(base, tickets, taxFree);
   const takeHome = compensation ? (netSalary / compensation) * 100 : 0;
   const average = taxRegime === 'it_sector' ? ROMANIAN_AVG_TAX_RATE_IT : ROMANIAN_AVG_TAX_RATE_STANDARD;
   const grossLabel = ro ? 'Salariu brut' : 'Gross salary';
@@ -128,9 +137,9 @@ function App() {
     { label: costLabel, value: totalCostToEmployer },
     { label: shareLabel, value: takeHome },
   ];
-  const presets = [4050, 6000, 10000, 15000];
+  const presets = [MINIMUM_WAGE, 6000, 10000, 15000];
   const displayAmount = (n: number) => Number(((n * period) / rate).toFixed(2));
-  const sliderMax = Math.min(MAX_SALARY / period, Math.max(20000, Number.isFinite(amount) ? amount : 0));
+  const sliderMax = Math.min(MAX_SALARY, Math.max(20000, Number.isFinite(amount) ? amount : 0));
   const changeAmount = (value: number) => {
     setDraft(null);
     setAmount(value);
@@ -172,6 +181,7 @@ function App() {
     setExchange('5');
     setMealTicketValue(0);
     setDependents(0);
+    setMinimumWageContract(false);
     setIsYearly(false);
     setTaxRegime('standard');
     setBonusAmount(0);
@@ -179,7 +189,7 @@ function App() {
   };
 
   const handleSaveEntry = useCallback(() => {
-    const calc = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents);
+    const calc = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents, minimumWageContract);
 
     const newEntry: SalaryEntry = {
       id: `${selectedYear}-${selectedMonth}-${Date.now()}`,
@@ -210,7 +220,7 @@ function App() {
     saveSalaryHistory(updatedHistory);
     setEntrySaved(true);
     setTimeout(() => setEntrySaved(false), 2000);
-  }, [dependents, grossSalary, mealTicketValue, salaryHistory, selectedMonth, selectedYear, taxRegime]);
+  }, [dependents, grossSalary, mealTicketValue, minimumWageContract, salaryHistory, selectedMonth, selectedYear, taxRegime]);
 
   const handleDeleteEntry = useCallback(
     (id: string) => {
@@ -273,8 +283,9 @@ function App() {
   const availableYears = useMemo(() => {
     const years = new Set(salaryHistory.map((entry) => entry.year));
     years.add(new Date().getFullYear());
+    years.add(selectedYear);
     return Array.from(years).sort((a, b) => b - a);
-  }, [salaryHistory]);
+  }, [salaryHistory, selectedYear]);
 
   const existingEntry = useMemo(() => {
     return salaryHistory.find((entry) => entry.month === selectedMonth && entry.year === selectedYear);
@@ -319,7 +330,7 @@ function App() {
         />
       }
       footer={
-        <Footer>{ro ? 'Calcule orientative pentru România, 2025.' : 'Estimates for Romania, 2025.'}</Footer>
+        <Footer>{ro ? 'Calcule orientative pentru România, ianuarie–iunie 2027.' : 'Estimates for Romania, January–June 2027.'}</Footer>
       }
     >
       <Tabs defaultValue="salary" className="pui-wrap workspace">
@@ -349,7 +360,7 @@ function App() {
           <div className="between">
             <div className="inline-group">
               <h1>{ro ? 'Calculator salariu' : 'Salary calculator'}</h1>
-              <Badge tone="accent">RO 2025</Badge>
+              <Badge tone="accent">RO 2027</Badge>
             </div>
             <div className="inline-group">
               <SegmentedControl
@@ -472,7 +483,7 @@ function App() {
                             ? ro
                               ? 'Verifică suma netă și tichetele.'
                               : 'Check net amount and tickets.'
-                            : t.invalidInput}
+                            : t.invalidInput + ' ' + money(MAX_SALARY * period) + '.'}
                       </p>
                     )}
 
@@ -545,6 +556,14 @@ function App() {
                       decreaseLabel={ro ? 'Elimină o persoană din întreținere' : 'Remove a dependent'}
                       increaseLabel={ro ? 'Adaugă o persoană în întreținere' : 'Add a dependent'}
                     />
+                  </div>
+                  <div>
+                    <Switch
+                      label={t.minimumWageContract}
+                      checked={minimumWageContract}
+                      onCheckedChange={setMinimumWageContract}
+                    />
+                    <small>{t.minimumWageHint}</small>
                   </div>
                   <Separator />
                   <BonusCalculator
@@ -636,14 +655,20 @@ function App() {
                       <Separator />
                       <CardTitle>{ro ? 'Contribuții angajat' : 'Employee deductions'}</CardTitle>
                       <BreakdownList>
+                        {taxFree > 0 && (
+                          <BreakdownRow
+                            label={t.taxFreeAmount}
+                            value={<span data-testid="tax-free-amount">{money(taxFree)}</span>}
+                          />
+                        )}
                         <BreakdownRow
                           label={items[1].label}
-                          note={money(base) + ' × 25%'}
+                          note={money(base - taxFree) + ' × 25%'}
                           value={money(social)}
                         />
                         <BreakdownRow
                           label={items[2].label}
-                          note={money(compensation) + ' × 10%'}
+                          note={money(compensation - taxFree) + ' × 10%'}
                           value={money(health)}
                         />
                         {(deduction > 0 || dependents > 0) && (
@@ -655,7 +680,7 @@ function App() {
                         )}
                         <BreakdownRow
                           label={items[3].label}
-                          note={money(Math.max(0, compensation - health - social - deduction)) + ' × 10%'}
+                          note={money(Math.max(0, compensation - taxFree - health - social - deduction)) + ' × 10%'}
                           value={<span data-testid="income-tax-card">{money(tax)}</span>}
                         />
                         <BreakdownRow

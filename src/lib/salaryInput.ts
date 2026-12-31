@@ -1,20 +1,23 @@
-import { calculateSalaryBreakdown, MAX_SALARY } from './tax';
+import { calculateSalaryBreakdown, MAX_SALARY, MINIMUM_WAGE } from './tax';
 
 // Keep the forward calculation authoritative, including its stepped deduction table.
 // Where brackets overlap, return one matching gross amount.
-export function grossForNet(target: number, tickets: number, dependents: number, preferredGross?: number) {
-  const net = (gross: number) => calculateSalaryBreakdown(gross, tickets, dependents).netSalary;
+export function grossForNet(target: number, tickets: number, dependents: number, preferredGross?: number, minimumWageContract = false) {
+  const net = (gross: number) => calculateSalaryBreakdown(gross, tickets, dependents, minimumWageContract).netSalary;
   let low = 0;
   let high = MAX_SALARY;
   if (!Number.isFinite(target) || target <= net(low) || target > net(high)) return null;
   // A mode switch should retain the original salary even at a bracket boundary.
   if (preferredGross !== undefined && net(preferredGross) === target) return preferredGross;
+  // Payslips round to whole lei, so a rounded minimum wage net should find the minimum wage itself.
+  if (minimumWageContract && Math.abs(net(MINIMUM_WAGE) - target) < 1) return MINIMUM_WAGE;
   for (let i = 0; i < 60; i++) {
     const mid = (low + high) / 2;
     if (net(mid) < target) low = mid;
     else high = mid;
   }
-  return high;
+  // The tax-free amount makes net pay jump up at the minimum wage. No gross salary gives a net inside the jump.
+  return net(high) - target < 0.01 ? high : null;
 }
 
 export function parseAmount(value: string, romanian: boolean) {

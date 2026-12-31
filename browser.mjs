@@ -84,4 +84,37 @@ for (const name of (process.env.BROWSERS || 'chrome').split(',')) {
       await browser.close();
     }
   });
+  test(name + ' yearly limit, employer cost, years and damaged history', async () => {
+    const browser = await (name === 'chrome' ? chromium.launch({ channel: 'chrome' }) : { firefox, webkit }[name].launch());
+    try {
+      const page = await open(browser, { reducedMotion: 'reduce' });
+      const digits = async locator => (await locator.innerText()).replace(/[^0-9,]/g, '');
+      const result = page.getByTestId('net-salary-result');
+      await page.evaluate(() => localStorage.setItem('salary_history', 'null'));
+      await page.reload();
+      const field = page.locator('#salary');
+      await field.fill('4325');
+      await page.getByRole('switch').first().click();
+      await page.getByTestId('tax-free-amount').waitFor();
+      assert.equal(await digits(result), '2699,63');
+      await field.fill('100000');
+      await field.blur();
+      await page.getByText('Anual', { exact: true }).click();
+      assert.equal(await page.getByRole('alert').count(), 0);
+      assert.equal(await digits(result), '702000');
+      await page.getByText('Lunar', { exact: true }).click();
+      await field.fill('5000');
+      await page.locator('#tickets').fill('500');
+      await page.getByTestId('toggle-employer-cost').click();
+      assert.equal(await digits(page.getByTestId('total-employer-cost')), '5612,50');
+      assert.match((await page.locator('.pui-result').innerText()).replace(/\s+/g, ' '), /5\.612,50/);
+      const next = String(new Date().getFullYear() + 2);
+      await page.locator('select').nth(1).selectOption(next);
+      await page.getByTestId('view-annual-summary-btn').click();
+      assert.equal(await page.locator('.report select').inputValue(), next);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
 }
