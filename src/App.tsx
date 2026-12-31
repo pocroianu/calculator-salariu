@@ -38,18 +38,18 @@ import AnnualSummaryView from './components/AnnualSummaryView';
 import BonusCalculator from './components/BonusCalculator';
 import EmployerCostPanel from './components/EmployerCostPanel';
 import TaxRateGauge from './components/TaxRateGauge';
-import { translations, type Language } from './i18n/translations';
+import { createTranslations, type Language } from './i18n/translations';
+import { romanianDate, rulesAt } from './lib/rates';
 import {
   DEFAULT_SALARY,
   MAX_DEPENDENTS,
-  MAX_MEAL_TICKET_VALUE,
   MAX_SALARY,
-  MINIMUM_WAGE,
   ROMANIAN_AVG_TAX_RATE_IT,
   ROMANIAN_AVG_TAX_RATE_STANDARD,
   calculateBonusBreakdown,
   calculateEmployerCostBreakdown,
   calculateSalaryBreakdown,
+  maxMealTickets,
 } from './lib/tax';
 import { loadSalaryHistory, saveSalaryHistory, getSystemThemePreference } from './lib/storage';
 import type { AnnualSummary, SalaryEntry, TaxRegime } from './types';
@@ -79,7 +79,11 @@ function App() {
   const [exchange, setExchange] = useState('5');
   const [copyFailed, setCopyFailed] = useState(false);
   const ro = language === 'ro';
-  const t = translations[language];
+  const [rules] = useState(() => rulesAt(romanianDate(new Date())));
+  const t = useMemo(() => createTranslations(rules)[language], [language, rules]);
+  const mealTicketCap = maxMealTickets(rules);
+  const formatDate = (date: string) =>
+    new Intl.DateTimeFormat(ro ? 'ro-RO' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date));
   const unit = euro ? 'EUR' : 'RON';
   const period = isYearly ? 12 : 1;
   const rate = euro ? Number(exchange.replace(',', '.')) : 1;
@@ -97,7 +101,7 @@ function App() {
     const whole = Math.abs(value - Math.round(value)) < 1e-8;
     return (whole ? format(value) : amounts.format(value)) + ' ' + unit;
   };
-  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, preferredGross, minimumWageContract) : amount;
+  const gross = reverse ? grossForNet(amount, mealTicketValue, dependents, minimumWageContract, rules, preferredGross) : amount;
   const invalid = !validRate || !gross || gross < 0 || gross > MAX_SALARY + 1e-8;
   const grossSalary = invalid ? 0 : gross;
   const monthly = calculateSalaryBreakdown(
@@ -105,6 +109,7 @@ function App() {
     invalid ? 0 : mealTicketValue,
     dependents,
     minimumWageContract,
+    rules,
   );
   const netSalary = monthly.netSalary * period;
   const social = monthly.socialInsurance * period;
@@ -137,7 +142,7 @@ function App() {
     { label: costLabel, value: totalCostToEmployer },
     { label: shareLabel, value: takeHome },
   ];
-  const presets = [MINIMUM_WAGE, 6000, 10000, 15000];
+  const presets = [rules.minimumWage, 6000, 10000, 15000];
   const displayAmount = (n: number) => Number(((n * period) / rate).toFixed(2));
   const sliderMax = Math.min(MAX_SALARY, Math.max(20000, Number.isFinite(amount) ? amount : 0));
   const changeAmount = (value: number) => {
@@ -189,7 +194,7 @@ function App() {
   };
 
   const handleSaveEntry = useCallback(() => {
-    const calc = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents, minimumWageContract);
+    const calc = calculateSalaryBreakdown(grossSalary, mealTicketValue, dependents, minimumWageContract, rules);
 
     const newEntry: SalaryEntry = {
       id: `${selectedYear}-${selectedMonth}-${Date.now()}`,
@@ -220,7 +225,7 @@ function App() {
     saveSalaryHistory(updatedHistory);
     setEntrySaved(true);
     setTimeout(() => setEntrySaved(false), 2000);
-  }, [dependents, grossSalary, mealTicketValue, minimumWageContract, salaryHistory, selectedMonth, selectedYear, taxRegime]);
+  }, [dependents, grossSalary, mealTicketValue, minimumWageContract, rules, salaryHistory, selectedMonth, selectedYear, taxRegime]);
 
   const handleDeleteEntry = useCallback(
     (id: string) => {
@@ -330,7 +335,7 @@ function App() {
         />
       }
       footer={
-        <Footer>{ro ? 'Calcule orientative pentru România, ianuarie–iunie 2027.' : 'Estimates for Romania, January–June 2027.'}</Footer>
+        <Footer>{t.rulesInForce} {formatDate(rules.date)}.</Footer>
       }
     >
       <Tabs defaultValue="salary" className="pui-wrap workspace">
@@ -360,7 +365,7 @@ function App() {
           <div className="between">
             <div className="inline-group">
               <h1>{ro ? 'Calculator salariu' : 'Salary calculator'}</h1>
-              <Badge tone="accent">RO 2027</Badge>
+              <Badge tone="accent">RO {rules.date.slice(0, 4)}</Badge>
             </div>
             <div className="inline-group">
               <SegmentedControl
@@ -380,6 +385,12 @@ function App() {
               />
             </div>
           </div>
+          {rules.outdated.length > 0 && (
+            <p className="error" role="note" data-testid="outdated-rules">
+              {rules.outdated.map(({ rule, since }) => t.outdatedRules[rule] + ' ' + formatDate(since) + '. ').join('')}
+              {t.outdatedNote}
+            </p>
+          )}
           <ResultPanel
             label={stats[0].label}
             value={
@@ -533,7 +544,7 @@ function App() {
                       className="short-field"
                       type="number"
                       min="0"
-                      max={MAX_MEAL_TICKET_VALUE}
+                      max={mealTicketCap}
                       step="any"
                       suffix="RON"
                       value={mealTicketValue || ''}
@@ -541,9 +552,9 @@ function App() {
                       onChange={(value) => setMealTicketValue(Math.max(0, Number(value)))}
                     />
                   </div>
-                  {mealTicketValue > MAX_MEAL_TICKET_VALUE && (
+                  {mealTicketValue > mealTicketCap && (
                     <p>
-                      {ro ? 'Plafon aplicat' : 'Applied cap'} {format(MAX_MEAL_TICKET_VALUE)} RON
+                      {ro ? 'Plafon aplicat' : 'Applied cap'} {format(mealTicketCap)} RON
                     </p>
                   )}
                   <div className="between">
@@ -557,14 +568,16 @@ function App() {
                       increaseLabel={ro ? 'Adaugă o persoană în întreținere' : 'Add a dependent'}
                     />
                   </div>
-                  <div>
-                    <Switch
-                      label={t.minimumWageContract}
-                      checked={minimumWageContract}
-                      onCheckedChange={setMinimumWageContract}
-                    />
-                    <small>{t.minimumWageHint}</small>
-                  </div>
+                  {rules.taxFreeAmount > 0 && (
+                    <div>
+                      <Switch
+                        label={t.minimumWageContract}
+                        checked={minimumWageContract}
+                        onCheckedChange={setMinimumWageContract}
+                      />
+                      <small>{t.minimumWageHint}</small>
+                    </div>
+                  )}
                   <Separator />
                   <BonusCalculator
                     locale={locale}

@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 
 const base = 'https://localhost/calculator-salariu/';
 async function open(browser, options) {
-  const page = await browser.newPage(options);
+  const { date, ...pageOptions } = options;
+  const page = await browser.newPage(pageOptions);
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   page.setDefaultTimeout(8000);
@@ -15,6 +16,7 @@ async function open(browser, options) {
     const path = 'dist/' + (url.slice(base.length) || 'index.html');
     return existsSync(path) ? route.fulfill({ path }) : route.abort();
   });
+  await page.clock.setFixedTime(date ?? '2027-01-15T12:00:00Z');
   await page.goto(base);
   return page;
 }
@@ -108,11 +110,30 @@ for (const name of (process.env.BROWSERS || 'chrome').split(',')) {
       await page.getByTestId('toggle-employer-cost').click();
       assert.equal(await digits(page.getByTestId('total-employer-cost')), '5612,50');
       assert.match((await page.locator('.pui-result').innerText()).replace(/\s+/g, ' '), /5\.612,50/);
-      const next = String(new Date().getFullYear() + 2);
+      const next = '2029';
       await page.locator('select').nth(1).selectOption(next);
       await page.getByTestId('view-annual-summary-btn').click();
       assert.equal(await page.locator('.report select').inputValue(), next);
       assert.deepEqual(page.errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+  test(name + ' shows a warning when official figures run out', async () => {
+    const browser = await (name === 'chrome' ? chromium.launch({ channel: 'chrome' }) : { firefox, webkit }[name].launch());
+    try {
+      for (const [date, warning] of [
+        ['2027-03-31T12:00:00Z', null],
+        ['2027-04-01T12:00:00Z', /31 martie 2027/],
+        ['2027-07-01T12:00:00Z', /30 iunie 2027/],
+      ]) {
+        const page = await open(browser, { date });
+        const note = page.getByTestId('outdated-rules');
+        assert.equal(await note.count(), warning ? 1 : 0, date);
+        if (warning) assert.match(await note.innerText(), warning);
+        assert.deepEqual(page.errors, []);
+        await page.close();
+      }
     } finally {
       await browser.close();
     }

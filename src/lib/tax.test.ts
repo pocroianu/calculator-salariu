@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_MEAL_TICKET_VALUE,
   calculateBonusBreakdown,
   calculateEmployerCostBreakdown,
   calculatePersonalDeduction,
   calculateSalaryBreakdown,
+  maxMealTickets,
 } from './tax';
+import { rulesAt } from './rates';
+
+const rules = rulesAt('2027-01-01');
 
 describe('calculateSalaryBreakdown', () => {
   it('calculates standard gross-to-net salary deductions', () => {
-    const result = calculateSalaryBreakdown(10_000, 0, 0);
+    const result = calculateSalaryBreakdown(10_000, 0, 0, false, rules);
 
     expect(result.healthInsurance).toBe(1_000);
     expect(result.socialInsurance).toBe(2_500);
@@ -19,13 +22,13 @@ describe('calculateSalaryBreakdown', () => {
   });
 
   it('caps meal tickets at the monthly legal maximum', () => {
-    const result = calculateSalaryBreakdown(5_000, MAX_MEAL_TICKET_VALUE + 100, 0);
+    const result = calculateSalaryBreakdown(5_000, maxMealTickets(rules) + 100, 0, false, rules);
 
-    expect(result.mealTickets).toBe(MAX_MEAL_TICKET_VALUE);
+    expect(result.mealTickets).toBe(990);
     expect(result.healthInsurance).toBeCloseTo(599);
     expect(result.socialInsurance).toBe(1_250);
-    expect(result.personalDeduction).toBe(562.25);
-    expect(result.netSalary).toBeCloseTo(3_783.125);
+    expect(result.personalDeduction).toBe(129.75);
+    expect(result.netSalary).toBeCloseTo(3_739.875);
   });
 });
 
@@ -35,24 +38,39 @@ describe('published payroll examples', () => {
     [4_325, true, 2_699],
     [5_000, false, 2_981],
   ])('gross %d with minimum wage contract %s nets about %d', (gross, contract, net) => {
-    expect(Math.abs(calculateSalaryBreakdown(gross, 0, 0, contract).netSalary - net)).toBeLessThan(1);
+    expect(Math.abs(calculateSalaryBreakdown(gross, 0, 0, contract, rules).netSalary - net)).toBeLessThan(1);
   });
 
   it('limits the tax-free amount to the eligible gross range', () => {
-    const amount = (gross: number) => calculateSalaryBreakdown(gross, 0, 0, true).taxFreeAmount;
+    const amount = (gross: number) => calculateSalaryBreakdown(gross, 0, 0, true, rules).taxFreeAmount;
     expect([4_324, 4_325, 4_600, 4_601].map(amount)).toEqual([0, 200, 200, 0]);
+  });
+
+  it('uses the lower tax-free amount and higher cap from July 2027', () => {
+    const july = rulesAt('2027-07-01');
+    const amount = (gross: number) => calculateSalaryBreakdown(gross, 0, 0, true, july).taxFreeAmount;
+    expect([4_325, 4_800, 4_801].map(amount)).toEqual([100, 100, 0]);
+  });
+
+  it('counts meal tickets towards the deduction but not the tax-free cap', () => {
+    const result = (gross: number, tickets: number) => calculateSalaryBreakdown(gross, tickets, 0, true, rules);
+    expect(result(5_825, 500).personalDeduction).toBe(0);
+    expect(result(5_825, 501).personalDeduction).toBe(0);
+    expect(calculateSalaryBreakdown(5_825, 500, 1, false, rules).personalDeduction).toBe(216.25);
+    expect(calculateSalaryBreakdown(5_825, 501, 1, false, rules).personalDeduction).toBe(0);
+    expect(result(4_600, 990).taxFreeAmount).toBe(200);
   });
 });
 
 describe('calculatePersonalDeduction', () => {
   it('uses dependent thresholds at and above the minimum wage', () => {
-    expect(calculatePersonalDeduction(4_325, 0)).toBe(865);
-    expect(calculatePersonalDeduction(4_325, 4)).toBe(1_946.25);
-    expect(calculatePersonalDeduction(6_325, 2)).toBe(432.5);
+    expect(calculatePersonalDeduction(4_325, 0, 4_325)).toBe(865);
+    expect(calculatePersonalDeduction(4_325, 4, 4_325)).toBe(1_946.25);
+    expect(calculatePersonalDeduction(6_325, 2, 4_325)).toBe(432.5);
   });
 
   it('returns no deduction above the eligible salary range', () => {
-    expect(calculatePersonalDeduction(6_326, 4)).toBe(0);
+    expect(calculatePersonalDeduction(6_326, 4, 4_325)).toBe(0);
   });
 });
 

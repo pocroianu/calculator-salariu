@@ -28,6 +28,7 @@ npm run dev
 Run checks:
 
 ```bash
-npm run lint
+npm test
 npm run build
+npm run test:browser
 ```

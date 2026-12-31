@@ -1,16 +1,24 @@
-import { calculateSalaryBreakdown, MAX_SALARY, MINIMUM_WAGE } from './tax';
+import type { SalaryRules } from './rates';
+import { calculateSalaryBreakdown, MAX_SALARY } from './tax';
 
 // Keep the forward calculation authoritative, including its stepped deduction table.
 // Where brackets overlap, return one matching gross amount.
-export function grossForNet(target: number, tickets: number, dependents: number, preferredGross?: number, minimumWageContract = false) {
-  const net = (gross: number) => calculateSalaryBreakdown(gross, tickets, dependents, minimumWageContract).netSalary;
+export function grossForNet(
+  target: number,
+  tickets: number,
+  dependents: number,
+  minimumWageContract: boolean,
+  rules: SalaryRules,
+  preferredGross?: number,
+) {
+  const net = (gross: number) => calculateSalaryBreakdown(gross, tickets, dependents, minimumWageContract, rules).netSalary;
   let low = 0;
   let high = MAX_SALARY;
   if (!Number.isFinite(target) || target <= net(low) || target > net(high)) return null;
   // A mode switch should retain the original salary even at a bracket boundary.
   if (preferredGross !== undefined && net(preferredGross) === target) return preferredGross;
   // Payslips round to whole lei, so a rounded minimum wage net should find the minimum wage itself.
-  if (minimumWageContract && Math.abs(net(MINIMUM_WAGE) - target) < 1) return MINIMUM_WAGE;
+  if (minimumWageContract && Math.abs(net(rules.minimumWage) - target) < 1) return rules.minimumWage;
   for (let i = 0; i < 60; i++) {
     const mid = (low + high) / 2;
     if (net(mid) < target) low = mid;

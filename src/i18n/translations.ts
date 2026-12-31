@@ -1,15 +1,15 @@
-import { MEAL_TICKET_DAILY_LIMIT, MINIMUM_WAGE, TAX_FREE_AMOUNT, TAX_FREE_MAX_GROSS } from '../lib/tax';
+import type { SalaryRules } from '../lib/rates';
 
 const ro = new Intl.NumberFormat('ro-RO');
 const en = new Intl.NumberFormat('en-US');
 
-export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMIT) => ({
+export const createTranslations = (rules: SalaryRules) => ({
   ro: {
     title: 'Calculator Salariu Net',
     grossSalary: 'Salariu Brut (RON)',
     mealTickets: 'Tichete de Masă (RON)',
     mealTicketsLabel: 'Tichete de masă',
-    mealTicketsHint: `Limită legală: ${mealTicketDailyLimit} RON/zi`,
+    mealTicketsHint: `Limită legală: ${ro.format(rules.mealTicketDailyLimit)} RON/zi`,
     dependents: 'Persoane în întreținere',
     dependentsLabel: 'Deducere personală',
     dependentsHint: 'Include pe tine + copii sau alte persoane în întreținere',
@@ -29,8 +29,15 @@ export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMI
     copied: 'Copiat!',
     invalidInput: 'Introduceți o valoare pozitivă de cel mult',
     minimumWageContract: 'Angajat cu salariul minim, normă întreagă',
-    minimumWageHint: `${TAX_FREE_AMOUNT} RON netaxabili pe lună, pentru brut între ${ro.format(MINIMUM_WAGE)} și ${ro.format(TAX_FREE_MAX_GROSS)} RON`,
+    minimumWageHint: `${rules.taxFreeAmount} RON netaxabili pe lună, pentru brut între ${ro.format(rules.minimumWage)} și ${ro.format(rules.taxFreeMaxGross)} RON`,
     taxFreeAmount: 'Sumă netaxabilă',
+    rulesInForce: 'Calcule orientative pentru România, cu regulile în vigoare la',
+    outdatedRules: {
+      minimumWage: 'Salariul minim este verificat oficial până la',
+      taxFree: 'Suma netaxabilă era prevăzută de lege până la',
+      mealTickets: 'Limita tichetelor de masă este verificată oficial până la',
+    },
+    outdatedNote: 'Rezultatele pot fi inexacte.',
     noDeduction: 'Nu se aplică (salariu > salariul minim + 2.000 RON)',
     taxRegime: 'Regim fiscal',
     standardTax: 'Standard',
@@ -133,7 +140,7 @@ export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMI
     grossSalary: 'Gross Salary (RON)',
     mealTickets: 'Meal Tickets (RON)',
     mealTicketsLabel: 'Meal tickets',
-    mealTicketsHint: `Legal limit: ${mealTicketDailyLimit} RON/day`,
+    mealTicketsHint: `Legal limit: ${en.format(rules.mealTicketDailyLimit)} RON/day`,
     dependents: 'Number of Dependents',
     dependentsLabel: 'Personal deduction',
     dependentsHint: 'Include yourself + children or other dependents',
@@ -153,8 +160,15 @@ export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMI
     copied: 'Copied!',
     invalidInput: 'Enter a positive amount of at most',
     minimumWageContract: 'Full-time minimum wage employee',
-    minimumWageHint: `${TAX_FREE_AMOUNT} RON tax-free per month, for gross pay between ${en.format(MINIMUM_WAGE)} and ${en.format(TAX_FREE_MAX_GROSS)} RON`,
+    minimumWageHint: `${rules.taxFreeAmount} RON tax-free per month, for gross pay between ${en.format(rules.minimumWage)} and ${en.format(rules.taxFreeMaxGross)} RON`,
     taxFreeAmount: 'Tax-free amount',
+    rulesInForce: 'Estimates for Romania, using the rules in force on',
+    outdatedRules: {
+      minimumWage: 'The minimum wage is officially verified until',
+      taxFree: 'The law provided the tax-free amount until',
+      mealTickets: 'The meal ticket limit is officially verified until',
+    },
+    outdatedNote: 'Results may be inaccurate.',
     noDeduction: 'Not applicable (salary > minimum wage + 2,000 RON)',
     taxRegime: 'Tax regime',
     standardTax: 'Standard',
@@ -254,7 +268,5 @@ export const createTranslations = (mealTicketDailyLimit = MEAL_TICKET_DAILY_LIMI
   },
 } as const);
 
-export const translations = createTranslations();
-
-export type Language = keyof typeof translations;
-export type Translations = typeof translations;
+export type Translations = ReturnType<typeof createTranslations>;
+export type Language = keyof Translations;
