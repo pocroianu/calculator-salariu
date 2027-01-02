@@ -14,7 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pocroianu/ui": "git+https://github.com/pocroianu/ui.git#438607f00355c1fb1dcf999d0d1e9ec8c9d1c9aa",
+    "@pocroianu/ui": "github:pocroianu/ui#a9da553a07db3f85b2365330346f2bf4bdb16b7c",
     "lucide-preact": "0.344.0",
     "preact": "^10.26.0"
   },
