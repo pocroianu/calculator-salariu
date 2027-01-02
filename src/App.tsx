@@ -8,6 +8,7 @@ import {
   useTheme,
   ResultPanel,
   ResultFact,
+  ResultChange,
   AnimatedNumber,
   NumberSliderInput,
   SegmentedControl,
@@ -79,6 +80,7 @@ function App() {
   const [draft, setDraft] = useState<string | null>(null);
   const [euro, setEuro] = useState(false);
   const [exchange, setExchange] = useState('5');
+  const [pinnedMonthlyNet, setPinnedMonthlyNet] = useState<number | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
   const ro = language === 'ro';
   const [rules] = useState(() => rulesAt(romanianDate(new Date())));
@@ -157,6 +159,28 @@ function App() {
   ];
   const presets = [rules.minimumWage, 6000, 10000, 15000];
   const displayAmount = (n: number) => Number(((n * period) / rate).toFixed(2));
+  const defaultMonthlyNet = useMemo(
+    () => calculateSalaryBreakdown(DEFAULT_SALARY, { mealTickets: 0, dependents: 0, minimumWageContract: false, under26: false, schoolChildren: 0 }, rules).netSalary,
+    [rules],
+  );
+  const baselineNet = (pinnedMonthlyNet ?? defaultMonthlyNet) * period;
+  const baselineAgainst =
+    pinnedMonthlyNet !== null
+      ? ro
+        ? `față de baza fixată (${money(baselineNet)})`
+        : `vs. pinned (${money(baselineNet)})`
+      : ro
+        ? `față de ${money(DEFAULT_SALARY * period)} brut`
+        : `vs. ${money(DEFAULT_SALARY * period)} gross`;
+  const baselineNeutral =
+    pinnedMonthlyNet !== null
+      ? ro
+        ? `Bază fixată: ${money(baselineNet)}`
+        : `Pinned baseline: ${money(baselineNet)}`
+      : isYearly
+        ? t.yearly
+        : t.monthly;
+  const formatDelta = (d: number) => (d > 0 ? '+' : '−') + money(Math.abs(d));
   const sliderMax = Math.min(MAX_SALARY, Math.max(20000, Number.isFinite(amount) ? amount : 0));
   const changeAmount = (value: number) => {
     setDraft(null);
@@ -207,6 +231,7 @@ function App() {
     setTaxRegime('standard');
     setBonusAmount(0);
     setShowBonusCalculator(false);
+    setPinnedMonthlyNet(null);
   };
 
   const handleSaveEntry = () => {
@@ -409,10 +434,42 @@ function App() {
           )}
           <ResultPanel
             label={stats[0].label}
+            action={
+              !invalid ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={pinnedMonthlyNet !== null}
+                  onClick={() => setPinnedMonthlyNet(pinnedMonthlyNet !== null ? null : monthly.netSalary)}
+                >
+                  {pinnedMonthlyNet !== null
+                    ? ro
+                      ? 'Elimină baza'
+                      : 'Clear pin'
+                    : ro
+                      ? 'Fixează'
+                      : 'Pin'}
+                </Button>
+              ) : undefined
+            }
             value={
               <span aria-live="polite" data-testid="net-salary-result">
                 {invalid ? '—' : <AnimatedNumber instant value={netSalary} format={money} />}
               </span>
+            }
+            context={
+              !invalid ? (
+                <ResultChange
+                  value={netSalary}
+                  baseline={baselineNet}
+                  against={baselineAgainst}
+                  neutral={baselineNeutral}
+                  better="higher"
+                  locale={locale}
+                  round={(v) => Math.round(v * 100) / 100}
+                  formatDelta={formatDelta}
+                />
+              ) : undefined
             }
             share={takeHome / 100}
           >

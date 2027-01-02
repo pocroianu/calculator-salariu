@@ -43,6 +43,15 @@ for (const name of (process.env.BROWSERS || 'chrome').split(',')) {
       await slider.fill('8000');
       await page.waitForFunction(() => document.getElementById('salary').value.replace(/[^0-9]/g, '').startsWith('8000'));
       assert.notEqual(await result.innerText(), changed);
+      const pinBtn = page.locator('.pui-result-head button');
+      const beforePinHeight = await page.locator('.pui-result').evaluate(el => Math.round(el.getBoundingClientRect().height));
+      await pinBtn.click();
+      await field.fill('10000');
+      await field.blur();
+      await page.waitForFunction(() => document.querySelector('.pui-result-delta')?.textContent?.includes('+'));
+      const afterPinHeight = await page.locator('.pui-result').evaluate(el => Math.round(el.getBoundingClientRect().height));
+      assert.ok(Math.abs(afterPinHeight - beforePinHeight) <= 2, 'ResultPanel shifted height: ' + beforePinHeight + ' -> ' + afterPinHeight);
+      await pinBtn.click();
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Overflow at ' + width);
